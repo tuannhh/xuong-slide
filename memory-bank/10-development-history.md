@@ -1,0 +1,46 @@
+# 10 — Lịch sử phát triển
+
+Mục mới thêm lên đầu hoặc cuối theo thứ tự thời gian; mỗi mục có *Why*.
+
+---
+
+### 1. Dựng Xưởng slide: form + CLI + Google Drive + Telegram + tự khởi động cùng Windows (2026-12-01)
+
+**Yêu cầu (chủ dự án):** biến quy trình làm slide bằng skill `misa-html-deck` (đã dùng thủ công cho bài "Chuyên đề 1 Hội thảo Thuế") thành ứng dụng có form UI, phần xử lý là CLI. Người dùng chọn: tài liệu (tải lên / đường dẫn / dán / link Drive), logo + 1 trong 6 vị trí, số trang (tuỳ chọn số / để Claude tự quyết / giữ nguyên bản gốc), font, viết hoa tiêu đề, hiện tiến trình, hiện số trang, tone màu. Thêm Google Drive, điều khiển qua Telegram, tự chạy cùng Windows "giống Xưởng phim", memory-bank theo `misa-backend-standard`, commit + push GitHub.
+
+**Đã làm:**
+- Repo mới `xuong-slide` (không nhét vào repo skill), mô phỏng Xưởng phim: không dependency npm, cấu hình theo máy ở `~/.config/xuong-slide/`, việc lưu trong `data/jobs/<id>/`.
+- Lõi xử lý ở `tools/pipeline.mjs` + CLI `tools/deck.mjs`; server (`tools/web/server.mjs`) và bot (`tools/telegram.mjs`) chỉ tạo việc rồi spawn CLI qua hàng đợi một việc/lúc (`tools/queue.mjs`).
+- Giao diện `web/` (form 5 phần, xem trước bố cục, danh sách/chi tiết việc, Thiết lập).
+- `tools/drive.mjs`, `autostart.mjs`, `boot.mjs`, `windows/quan-tri.ps1`, `platform.mjs`, `upload.mjs` chép từ Xưởng phim rồi đổi tên/cổng 4720/biến `XSLIDE_*`.
+- `tools/extract.py`: đọc docx/pdf/pptx/xlsx/txt/md/csv thành `source.md` + ảnh.
+- Bộ kiểm thử `tools/test/` (xem dưới), `memory-bank/`, `README.md`, `CLAUDE.md`, `AGENTS.md`, `start.cmd`.
+
+**Quyết định và lý do (Why):**
+- *Ứng dụng áp đặt lại các tuỳ chọn người dùng (theme/font/logo/hoa/ẩn-hiện) bằng mã sau mỗi lượt Claude*, thay vì chỉ dặn trong prompt: Claude từng có thể sửa nhầm `deck.json`; tuỳ chọn người dùng là ràng buộc cứng.
+- *Vị trí logo và ẩn/hiện tiến trình + số trang qua khối CSS sinh sẵn trong `src/custom.css`* (cặp dấu `xuong-slide:begin/end`), không sửa skill: không phụ thuộc phiên bản skill và gọi lại bao nhiêu lần cũng được.
+- *Số trang do máy kiểm* (đếm `<section class="slide`), lệch thì cho Claude một lượt sửa: chủ dự án yêu cầu "đúng số trang"; không tin lời Claude.
+- *Claude chỉ có Read/Write/Edit/Glob/Grep và đúng một lệnh Bash `node check.mjs`*; build/xuất/lint do ứng dụng chạy: tài liệu người dùng là dữ liệu không đáng tin (tiêm chỉ thị); tránh `Bash(*)`.
+- *Mặc định model `sonnet`, mức `medium`* (tiền lệ Xưởng phim): chạy thật 5 trang tốn khoảng $0,6; chủ dự án đổi được ở Thiết lập hoặc từng việc.
+- *Hàng đợi một việc/lúc*: Claude + Chrome nặng, chạy song song dễ tranh tài nguyên; trạng thái trong `status.json` nên khởi động lại không mất.
+- *Chủ dự án muốn chạy khi bật máy không cần đăng nhập*: tái dùng đúng cơ chế đã chạy ở Xưởng phim (S4U + `boot.mjs`), thêm Git `usr\bin` vào PATH vì script bash của skill cần.
+- *Telegram dùng long polling và bản nháp có nút chọn số trang*: không cần mở cổng; phù hợp thao tác từ điện thoại.
+- *SVG bị từ chối làm logo/tài liệu*: Pillow đọc logo và SVG có thể chứa mã.
+
+**Đã kiểm chứng (2026-12-01):**
+- Chạy thật qua form với Claude thật (sonnet/low, 5 trang, tiêu đề hoa, không tiến trình/số trang, theme do Claude chọn): ra HTML 5 trang, PDF 5 trang, PPTX 5 slide; ảnh lưới hiện đúng trên trang chi tiết.
+- Vị trí logo: dựng lại thật hai vị trí (dưới-giữa, trên-trái) và xem ảnh lưới bằng mắt — đúng chỗ, không đè chân trang; cụm 3 logo rộng được co theo tỉ lệ.
+- Chế độ `keep` với PPTX 21 trang (CLI, claude giả): `pagesHint` 21 → ra đúng 21 slide.
+- `npm test`: kiểm `cleanSpec`, CSS logo cho 6 vị trí, ẩn/hiện, prompt, jobs/recover/prune, CLI, `extract.py`; kiểm tích hợp máy chủ thật (claude giả + Bot API Telegram giả): bảo vệ Host/Origin/`x-xslide`, upload (đuôi lạ, SVG, tên thoát thư mục), hàng đợi một việc/lúc, huỷ, vòng sửa số trang, tải file, Telegram từ liên kết mã → chat lạ bị bỏ qua → file → bản nháp → chọn số trang → bắt đầu → báo xong → `/danhsach` `/lay`.
+
+**Chưa kiểm chứng (cần tài khoản/quyền của chủ dự án):** bot Telegram thật (cần token), kết nối Google Drive thật (cần OAuth client), bật tự khởi động và tác vụ lúc bật máy (cần bấm UAC; chỉ chạy được `autostart status`), PDF/PPTX trong lần chạy tích hợp (đã tắt để nhanh; đã chạy thật ở lần thử form).
+
+**Tài liệu cập nhật kèm theo:** toàn bộ `memory-bank/` (tạo mới), `README.md`, `CLAUDE.md`.
+
+---
+
+### 2. Chặn và ghi nhật ký lệnh Shell ngoài danh sách (2026-12-01)
+
+**Vấn đề:** trong lần chạy thật, Claude thử `cd`, `ls`, `grep`, `cat > file`, `PowerShell` và bị chặn ("needs approval"), rồi báo không tự kiểm được.
+**Đã làm:** `authorPrompt`/`fixPrompt` dặn rõ chỉ chạy đúng `node check.mjs`; `claude.mjs` ghi `permission_denials` vào nhật ký.
+**Why:** xác minh quyền hẹp đang hoạt động (an toàn) và bớt lượt Claude phí; không nới quyền. **Tài liệu:** `08`, `09` (bẫy 1).

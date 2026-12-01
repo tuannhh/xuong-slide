@@ -1,0 +1,16 @@
+{
+  "name": "xuong-slide",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Xưởng slide: form web + CLI dựng bài trình chiếu HTML/PDF/PPTX từ tài liệu gốc bằng skill misa-html-deck và Claude Code",
+  "scripts": {
+    "web": "node tools/web/server.mjs",
+    "deck": "node tools/deck.mjs",
+    "doctor": "node tools/doctor.mjs",
+    "test": "node --test \"tools/test/*.test.mjs\""
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

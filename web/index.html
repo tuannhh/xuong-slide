@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Xưởng slide</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="#/new"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#1557f0"/><rect x="6" y="8" width="20" height="13" rx="2" fill="#fff"/><rect x="9" y="11" width="9" height="2" rx="1" fill="#1557f0"/><rect x="9" y="15" width="14" height="1.6" rx=".8" fill="#9db8f7"/></svg>Xưởng slide</a>
+  <nav>
+    <a href="#/new" data-nav="new">Tạo slide</a>
+    <a href="#/jobs" data-nav="jobs">Việc của tôi <span id="navCount" class="mute"></span></a>
+    <a href="#/settings" data-nav="settings">Thiết lập</a>
+  </nav>
+  <div class="state" id="topState"></div>
+</header>
+
+<main>
+<!-- ───────── TẠO SLIDE ───────── -->
+<section id="v-new" class="view" hidden>
+  <h1>Tạo bài trình chiếu mới</h1>
+  <p class="mute" style="margin:0 0 16px">Đưa tài liệu gốc vào, chọn kiểu trình bày, Claude soạn slide rồi xuất HTML, PDF và PowerPoint sửa được.</p>
+  <div class="cols">
+  <form id="f" autocomplete="off" novalidate>
+
+    <div class="card">
+      <header><span class="n">1</span><h2>Tài liệu gốc</h2><p>Dùng một hoặc nhiều cách cùng lúc</p></header>
+      <div class="tabs" role="tablist" id="srcTabs">
+        <button type="button" data-t="upload" class="on">Tải file lên<span class="b" id="bUpload"></span></button>
+        <button type="button" data-t="path">Đường dẫn trên máy<span class="b" id="bPath"></span></button>
+        <button type="button" data-t="paste">Dán nội dung<span class="b" id="bPaste"></span></button>
+        <button type="button" data-t="drive">Link Google Drive<span class="b" id="bDrive"></span></button>
+      </div>
+      <div data-pane="upload">
+        <div class="drop" id="drop" tabindex="0" role="button">Kéo thả file vào đây hoặc bấm để chọn<br><span class="small">Word, PDF, PowerPoint, Excel, TXT/MD, ảnh (mỗi file tối đa 300 MB)</span></div>
+        <input type="file" id="fileIn" multiple hidden accept=".pdf,.doc,.docx,.pptx,.xlsx,.csv,.txt,.md,.markdown,.jpg,.jpeg,.png,.webp,.gif,.bmp">
+        <ul class="files" id="fileList"></ul>
+      </div>
+      <div data-pane="path" hidden>
+        <label class="f" for="paths">Đường dẫn đầy đủ, mỗi dòng một đường dẫn (file hoặc thư mục)</label>
+        <textarea id="paths" rows="4" placeholder="D:\Tai-lieu\bai-trinh-bay.docx&#10;D:\Tai-lieu\hinh-anh"></textarea>
+        <p class="hint">Máy chủ chạy ngay trên máy này nên đọc thẳng được file và thư mục ở bất kỳ ổ nào.</p>
+      </div>
+      <div data-pane="paste" hidden>
+        <label class="f" for="paste">Dán nội dung văn bản</label>
+        <textarea id="paste" rows="9" placeholder="Dán toàn bộ nội dung bài viết, ghi chú, dàn ý…"></textarea>
+        <p class="hint" id="pasteCount"></p>
+      </div>
+      <div data-pane="drive" hidden>
+        <label class="f" for="drives">Link Google Drive chứa file gốc, mỗi dòng một link</label>
+        <textarea id="drives" rows="3" placeholder="https://drive.google.com/file/d/…&#10;https://docs.google.com/document/d/…"></textarea>
+        <p class="hint" id="driveHint"></p>
+      </div>
+    </div>
+
+    <div class="card">
+      <header><span class="n">2</span><h2>Logo</h2><p>Không bắt buộc</p></header>
+      <div class="logo-box">
+        <div class="logo-pick">
+          <div class="logo-prev" id="logoPrev"><span class="mute small">Chưa có logo</span></div>
+          <div class="btns"><button type="button" class="btn sm" id="logoBtn">Chọn file logo</button><button type="button" class="btn sm bad" id="logoDel" hidden>Bỏ logo</button></div>
+          <input type="file" id="logoIn" hidden accept=".png,.jpg,.jpeg,.webp">
+          <p class="hint">PNG (nên nền trong suốt), JPG hoặc WEBP. Cụm nhiều logo ghép chung một ảnh cũng được.</p>
+        </div>
+        <div>
+          <div class="small" style="font-weight:600;margin-bottom:6px">Vị trí đặt logo trên mọi trang</div>
+          <div class="pos" id="pos"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <header><span class="n">3</span><h2>Số trang</h2></header>
+      <div class="seg" id="pages">
+        <label class="opt"><input type="radio" name="pm" value="keep"><div><b>Giữ nguyên số trang bản gốc</b><span>Áp dụng khi bản gốc là PDF hoặc PowerPoint. Với file khác, Claude tự quyết số trang.</span></div></label>
+        <label class="opt"><input type="radio" name="pm" value="auto"><div><b>Tự động — để Claude sáng tạo</b><span>Claude chọn số trang hợp lý theo độ dài và nhịp của nội dung.</span></div></label>
+        <label class="opt"><input type="radio" name="pm" value="count"><div><b>Chọn số trang mong muốn</b><span>Số trang cuối cùng đúng bằng con số này.</span><br><input type="number" class="num" id="pcount" min="3" max="80" step="1" value="20"> <span>trang</span></div></label>
+      </div>
+    </div>
+
+    <div class="card">
+      <header><span class="n">4</span><h2>Giao diện và định dạng</h2></header>
+      <label class="f">Tone màu (theme)</label>
+      <div class="themes" id="themes"></div>
+      <div class="row">
+        <div><label class="f" for="accent">Màu nhấn riêng (tuỳ chọn)</label>
+          <div style="display:flex;gap:8px;align-items:center"><input type="color" id="accent" value="#1557f0" style="width:46px;height:38px;padding:2px;border:1px solid var(--line);border-radius:8px;background:var(--field)"><label class="small"><input type="checkbox" id="accentOn"> dùng màu này thay màu chính của theme</label></div></div>
+      </div>
+      <div class="row">
+        <div><label class="f" for="fHead">Font tiêu đề</label><select id="fHead"></select></div>
+        <div><label class="f" for="fBody">Font nội dung</label><select id="fBody"></select></div>
+      </div>
+      <div style="margin-top:10px">
+        <div class="sw"><div class="t"><b>Viết hoa chữ tiêu đề</b><span>Mọi tiêu đề trang hiển thị IN HOA.</span></div><label class="tg"><input type="checkbox" id="upper"><i></i></label></div>
+        <div class="sw"><div class="t"><b>Hiển thị tiến trình</b><span>Thanh tiến trình ở chân trang.</span></div><label class="tg"><input type="checkbox" id="progress"><i></i></label></div>
+        <div class="sw"><div class="t"><b>Hiển thị số thứ tự trang</b><span>Ví dụ 07 / 20 ở chân trang.</span></div><label class="tg"><input type="checkbox" id="pageNo"><i></i></label></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <header><span class="n">5</span><h2>Tên bài và yêu cầu thêm</h2><p>Không bắt buộc</p></header>
+      <label class="f" for="title">Tên bài trình bày</label>
+      <input type="text" id="title" maxlength="200" placeholder="Để trống: Claude tự đặt theo nội dung">
+      <label class="f" for="notes">Yêu cầu thêm cho Claude</label>
+      <textarea id="notes" rows="3" maxlength="4000" placeholder="Ví dụ: người nghe là kế toán trưởng; nhấn mạnh các mốc thời hạn; giọng văn trang trọng…"></textarea>
+      <div class="sw" style="margin-top:8px"><div class="t"><b>Cho Claude tra cứu thêm trên web</b><span>Bổ sung số liệu, ví dụ. Tắt nếu tài liệu có tính bảo mật.</span></div><label class="tg"><input type="checkbox" id="web"><i></i></label></div>
+      <details style="margin-top:6px"><summary>Tuỳ chọn xuất file và AI</summary>
+        <div class="sw"><div class="t"><b>Xuất PDF</b></div><label class="tg"><input type="checkbox" id="oPdf"><i></i></label></div>
+        <div class="sw"><div class="t"><b>Xuất PowerPoint (.pptx sửa được)</b></div><label class="tg"><input type="checkbox" id="oPptx"><i></i></label></div>
+        <div class="sw"><div class="t"><b>Lưu kết quả lên Google Drive</b><span id="driveSw">Cần kết nối Google Drive ở trang Thiết lập.</span></div><label class="tg"><input type="checkbox" id="oDrive"><i></i></label></div>
+        <div class="row">
+          <div><label class="f" for="aiModel">Model Claude cho việc này</label><select id="aiModel"></select></div>
+          <div><label class="f" for="aiEffort">Mức suy nghĩ</label><select id="aiEffort"></select></div>
+        </div>
+      </details>
+    </div>
+  </form>
+
+  <aside class="side">
+    <div class="card">
+      <h2 style="margin-bottom:10px">Xem trước bố cục</h2>
+      <div class="mini" id="mini"><div class="tt" id="miniTitle">Tiêu đề trang trình bày</div><div class="ss">Nội dung chính nằm ở đây</div><div class="lg" id="miniLogo">LOGO</div><div class="ft"><div class="pr" id="miniPr"><i></i></div><span id="miniNo">07 / 20</span></div></div>
+      <ul class="sum" id="sum"></ul>
+      <div class="err" id="err" hidden></div>
+      <div class="btns"><button type="button" class="btn pri" id="go" style="flex:1;padding:12px">Bắt đầu tạo slide</button></div>
+      <p class="hint" id="goHint"></p>
+    </div>
+  </aside>
+  </div>
+</section>
+
+<!-- ───────── DANH SÁCH VIỆC ───────── -->
+<section id="v-jobs" class="view" hidden>
+  <div style="display:flex;align-items:center;gap:12px;margin-bottom:14px"><h1 style="margin:0">Việc của tôi</h1><a class="btn pri sm" href="#/new" style="margin-left:auto">+ Tạo slide mới</a></div>
+  <div class="jl" id="jobList"></div>
+</section>
+
+<!-- ───────── CHI TIẾT MỘT VIỆC ───────── -->
+<section id="v-job" class="view" hidden>
+  <p class="small"><a href="#/jobs">← Tất cả việc</a></p>
+  <div id="jobBody"></div>
+</section>
+
+<!-- ───────── THIẾT LẬP ───────── -->
+<section id="v-settings" class="view" hidden>
+  <h1>Thiết lập</h1>
+  <p class="mute" style="margin:0 0 16px">Lưu theo máy này, nằm ngoài kho mã nguồn.</p>
+  <div class="tiles">
+    <div>
+      <div class="card"><h2>Kết quả và Claude</h2>
+        <label class="f" for="sOut">Thư mục lưu kết quả</label><input type="text" id="sOut">
+        <div class="row">
+          <div><label class="f" for="sModel">Model Claude mặc định</label><select id="sModel"></select></div>
+          <div><label class="f" for="sEffort">Mức suy nghĩ</label><select id="sEffort"></select></div>
+        </div>
+        <label class="f" for="sKeep">Số việc giữ lại trên đĩa</label><input type="number" id="sKeep" min="5" max="500">
+        <p class="hint">Việc cũ hơn bị dọn thư mục làm việc; file kết quả trong thư mục lưu vẫn còn.</p>
+        <div class="sw"><div class="t"><b>Tự lưu kết quả lên Google Drive</b><span>Mặc định cho mọi việc mới.</span></div><label class="tg"><input type="checkbox" id="sDrive"><i></i></label></div>
+        <div class="btns"><button class="btn pri" id="sSave">Lưu thiết lập</button><button class="btn" id="openOut">Mở thư mục kết quả</button></div>
+      </div>
+      <div class="card"><h2>Kiểm tra máy</h2><div id="doctor" style="margin-top:8px"></div><div class="btns"><button class="btn sm" id="doctorBtn">Kiểm tra lại</button></div></div>
+    </div>
+    <div>
+      <div class="card"><h2>Tự khởi động cùng Windows</h2>
+        <p class="hint" style="margin-top:6px">Trang này luôn sẵn sàng ở <code id="selfUrl"></code> mà không cần mở Claude hay trình duyệt.</p>
+        <div class="sw"><div class="t"><b>Mở khi đăng nhập Windows</b><span id="asLoginNote">Không cần quyền quản trị.</span></div><label class="tg"><input type="checkbox" id="asLogin"><i></i></label></div>
+        <div class="sw"><div class="t"><b>Chạy ngay khi bật máy</b><span id="asBootNote">Không cần đăng nhập profile. Windows sẽ hỏi quyền quản trị (UAC) một lần.</span></div><label class="tg"><input type="checkbox" id="asBoot"><i></i></label></div>
+        <p class="hint" id="asLog"></p>
+      </div>
+      <div class="card"><h2>Điều khiển qua Telegram</h2><div id="tgBox" style="margin-top:8px"></div></div>
+      <div class="card"><h2>Google Drive</h2><div id="gdBox" style="margin-top:8px"></div></div>
+    </div>
+  </div>
+</section>
+</main>
+<div id="toast" aria-live="polite"></div>
+<script src="/app.js" type="module"></script>
+</body>
+</html>
