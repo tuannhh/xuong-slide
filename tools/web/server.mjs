@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Trang web của Xưởng slide (chạy tại máy): điền form → xếp hàng → Claude soạn slide → HTML/PDF/PPTX (+ Google Drive, + báo Telegram).
-//   node tools/web/server.mjs        → http://localhost:4720      (start.cmd mở luôn trang)
+//   node tools/web/server.mjs        → http://localhost:4760      (start.cmd mở luôn trang)
 // Máy chủ chỉ là lớp mỏng: tạo việc (tools/jobs.mjs), xếp hàng và spawn CLI `node tools/deck.mjs run <mã>` (tools/queue.mjs).
 // Nghe ở 127.0.0.1; mọi lệnh ghi yêu cầu header x-xslide + cùng nguồn (origin) để trang web khác không gọi lén được.
 import http from 'node:http';

@@ -1,6 +1,6 @@
 # 04 — Tham chiếu API, CLI và lệnh Telegram
 
-## HTTP API (`tools/web/server.mjs`, cổng 4720, chỉ `127.0.0.1`)
+## HTTP API (`tools/web/server.mjs`, cổng 4760, chỉ `127.0.0.1`)
 
 **Quy tắc chung:** header `Host` phải là `localhost` hoặc `127.0.0.1`. Mọi yêu cầu khác `GET` phải có header `x-xslide: 1` và (nếu có `Origin`) cùng host. Lỗi trả `{error}` với mã 400/403/404/409/413/500. Không có đăng nhập (một người dùng, chỉ nghe loopback).
 

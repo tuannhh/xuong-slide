@@ -30,7 +30,7 @@ try {
       $t.Delay = 'PT20S'
       $p = New-ScheduledTaskPrincipal -UserId $User -LogonType S4U -RunLevel Limited
       $s = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -ExecutionTimeLimit ([TimeSpan]::Zero) -RestartCount 5 -RestartInterval (New-TimeSpan -Minutes 1) -MultipleInstances IgnoreNew
-      Register-ScheduledTask -TaskName $Task -Action $a -Trigger $t -Principal $p -Settings $s -Description 'Xuong slide: mo may chu http://localhost:4720 khi bat may (tao boi tools/autostart.mjs)' -Force | Out-Null
+      Register-ScheduledTask -TaskName $Task -Action $a -Trigger $t -Principal $p -Settings $s -Description 'Xuong slide: mo may chu http://localhost:4760 khi bat may (tao boi tools/autostart.mjs)' -Force | Out-Null
     }
     'boot-off' { Stop-Boot; Unregister-ScheduledTask -TaskName $Task -Confirm:$false -ErrorAction SilentlyContinue }
   }

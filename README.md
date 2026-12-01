@@ -10,10 +10,10 @@ Yêu cầu: Windows (Linux/macOS chạy được phần lõi), Node ≥ 22, Git 
 
 ```powershell
 node tools/deck.mjs doctor        # kiểm tra máy đủ công cụ chưa
-node tools/web/server.mjs         # mở http://localhost:4720   (hoặc bấm đúp start.cmd)
+node tools/web/server.mjs         # mở http://localhost:4760   (hoặc bấm đúp start.cmd)
 ```
 
-## Form web (http://localhost:4720)
+## Form web (http://localhost:4760)
 
 1. **Tài liệu gốc**: tải file lên, nhập đường dẫn trên máy, dán nội dung, hoặc link Google Drive (dùng được nhiều cách cùng lúc).
 2. **Logo** (PNG/JPG/WEBP) + **vị trí**: trên/dưới × trái/giữa/phải.
@@ -48,7 +48,7 @@ Tạo OAuth client kiểu **Desktop app** ở Google Cloud, dán JSON ở Thiế
 
 Ở Thiết lập hoặc bằng lệnh `node tools/deck.mjs autostart on|off|boot-on|boot-off|status`:
 - **Khi đăng nhập Windows**: không cần quyền quản trị.
-- **Khi bật máy, chưa cần đăng nhập** (Task Scheduler, Windows hỏi UAC một lần): trang `http://localhost:4720` và bot Telegram luôn sẵn, không cần mở Claude hay trình duyệt.
+- **Khi bật máy, chưa cần đăng nhập** (Task Scheduler, Windows hỏi UAC một lần): trang `http://localhost:4760` và bot Telegram luôn sẵn, không cần mở Claude hay trình duyệt.
 
 ## Kiểm thử
 

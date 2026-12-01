@@ -12,7 +12,7 @@ Mục mới thêm lên đầu hoặc cuối theo thứ tự thời gian; mỗi m
 - Repo mới `xuong-slide` (không nhét vào repo skill), mô phỏng Xưởng phim: không dependency npm, cấu hình theo máy ở `~/.config/xuong-slide/`, việc lưu trong `data/jobs/<id>/`.
 - Lõi xử lý ở `tools/pipeline.mjs` + CLI `tools/deck.mjs`; server (`tools/web/server.mjs`) và bot (`tools/telegram.mjs`) chỉ tạo việc rồi spawn CLI qua hàng đợi một việc/lúc (`tools/queue.mjs`).
 - Giao diện `web/` (form 5 phần, xem trước bố cục, danh sách/chi tiết việc, Thiết lập).
-- `tools/drive.mjs`, `autostart.mjs`, `boot.mjs`, `windows/quan-tri.ps1`, `platform.mjs`, `upload.mjs` chép từ Xưởng phim rồi đổi tên/cổng 4720/biến `XSLIDE_*`.
+- `tools/drive.mjs`, `autostart.mjs`, `boot.mjs`, `windows/quan-tri.ps1`, `platform.mjs`, `upload.mjs` chép từ Xưởng phim rồi đổi tên/cổng 4760/biến `XSLIDE_*`.
 - `tools/extract.py`: đọc docx/pdf/pptx/xlsx/txt/md/csv thành `source.md` + ảnh.
 - Bộ kiểm thử `tools/test/` (xem dưới), `memory-bank/`, `README.md`, `CLAUDE.md`, `AGENTS.md`, `start.cmd`.
 
@@ -44,3 +44,11 @@ Mục mới thêm lên đầu hoặc cuối theo thứ tự thời gian; mỗi m
 **Vấn đề:** trong lần chạy thật, Claude thử `cd`, `ls`, `grep`, `cat > file`, `PowerShell` và bị chặn ("needs approval"), rồi báo không tự kiểm được.
 **Đã làm:** `authorPrompt`/`fixPrompt` dặn rõ chỉ chạy đúng `node check.mjs`; `claude.mjs` ghi `permission_denials` vào nhật ký.
 **Why:** xác minh quyền hẹp đang hoạt động (an toàn) và bớt lượt Claude phí; không nới quyền. **Tài liệu:** `08`, `09` (bẫy 1).
+
+---
+
+### 3. Đổi cổng mặc định 4720 → 4760 (2026-12-01)
+
+**Vấn đề:** cổng 4720 đã bị `phim-HDSD-tw` (`tools/web/app-server.mjs`) chiếm; hai ứng dụng cùng máy không chạy chung được.
+**Đã làm:** đổi mặc định sang 4760 ở `tools/config.mjs`, `autostart.mjs` (biến `PORT`, kiểm cổng, mô tả tác vụ), `quan-tri.ps1`, `start.cmd`, README và memory-bank (`01`, `04`, `07`). Vẫn ghi đè được bằng biến `PORT`.
+**Why:** 4760 chưa có tiến trình nào nghe và chưa dùng trong `phim-HDSD-tw`/`xuong-phim`. Nếu đã bật tự khởi động trước khi đổi, phải tắt rồi bật lại để tác vụ/`.vbs` nhận cổng mới.

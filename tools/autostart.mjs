@@ -1,4 +1,4 @@
-// Tự mở Xưởng slide khi đăng nhập máy / khi BẬT MÁY — trang http://localhost:4720 luôn sẵn, không phải mở Claude hay trình duyệt
+// Tự mở Xưởng slide khi đăng nhập máy / khi BẬT MÁY — trang http://localhost:4760 luôn sẵn, không phải mở Claude hay trình duyệt
 // rồi chạy tay. Chép từ Xưởng phim (tools/autostart.mjs), đổi tên + cổng, bỏ phần Docker và công cụ phim.
 //   macOS: LaunchAgent ~/Library/LaunchAgents/vn.xuong-slide.web.plist (RunAtLoad, tự chạy lại nếu máy chủ chết)
 //   Linux: systemd user service ~/.config/systemd/user/xuong-slide.service
@@ -53,7 +53,7 @@ function winPath() {
 }
 function writeBootConf() {
   const pass = ['XSLIDE_OUTPUT_DIR', 'XSLIDE_SKILL', 'XSLIDE_BASH', 'XSLIDE_CLAUDE_BIN', 'XSLIDE_CLAUDE_MODEL', 'XSLIDE_DATA_DIR', 'XSLIDE_CONFIG_DIR', 'CHROME'].filter((k) => process.env[k]);
-  const env = { PORT: String(+(process.env.PORT || 4720)), PATH: winPath(), ...Object.fromEntries(pass.map((k) => [k, process.env[k]])) };
+  const env = { PORT: String(+(process.env.PORT || 4760)), PATH: winPath(), ...Object.fromEntries(pass.map((k) => [k, process.env[k]])) };
   fs.mkdirSync(CONF_DIR, { recursive: true });
   fs.writeFileSync(BOOT_CONF, JSON.stringify({ root: ROOT, log: BOOT_LOG, env, note: 'Xuong slide: chay khi bat may (Task Scheduler "Xuong slide") - tao boi tools/autostart.mjs' }, null, 1));
 }
@@ -96,7 +96,7 @@ export async function bootDisable() {
   fs.rmSync(BOOT_CONF, { force: true });
   return { ...status(), boot: bootStatus() };
 }
-const serverAlive = () => run('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', `if (Get-NetTCPConnection -LocalPort ${process.env.PORT || 4720} -State Listen -ErrorAction SilentlyContinue) { 'yes' }`]).stdout.includes('yes');
+const serverAlive = () => run('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', `if (Get-NetTCPConnection -LocalPort ${process.env.PORT || 4760} -State Listen -ErrorAction SilentlyContinue) { 'yes' }`]).stdout.includes('yes');
 
 export function supported() {
   if (process.env.XSLIDE_DOCKER) return { ok: false, why: 'Đang chạy trong Docker — container tự chạy lại khi mở Docker Desktop (restart: unless-stopped).' };
@@ -146,7 +146,7 @@ export function enable() {
   } else {
     fs.mkdirSync(path.dirname(UNIT), { recursive: true });
     fs.writeFileSync(UNIT, `[Unit]
-Description=Xuong slide (http://localhost:4720)
+Description=Xuong slide (http://localhost:4760)
 
 [Service]
 WorkingDirectory=${ROOT}

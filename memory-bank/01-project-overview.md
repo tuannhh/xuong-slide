@@ -6,7 +6,7 @@
 
 Ba cách vào, cùng một lõi xử lý:
 
-1. **Form web** (`http://localhost:4720`): tải file / nhập đường dẫn / dán nội dung / link Drive, chọn logo + vị trí, số trang, font, tone màu, viết hoa tiêu đề, thanh tiến trình, số trang.
+1. **Form web** (`http://localhost:4760`): tải file / nhập đường dẫn / dán nội dung / link Drive, chọn logo + vị trí, số trang, font, tone màu, viết hoa tiêu đề, thanh tiến trình, số trang.
 2. **CLI** `node tools/deck.mjs new --from ...`: xử lý thật nằm ở đây.
 3. **Bot Telegram**: gửi file/link/đoạn chữ cho bot, chọn số trang, bấm Bắt đầu; xong bot gửi PDF/PPTX về.
 
@@ -27,5 +27,5 @@ Chủ dự án (một người dùng, một máy Windows). Không có đăng nh�
 
 ## Quan hệ với dự án khác
 
-- **Xưởng phim** (`D:\MISA-project\xuong-phim`, repo `tuannhh/xuong-phim`): nguồn gốc của `platform.mjs`, `drive.mjs`, `telegram.mjs`, `autostart.mjs`, `boot.mjs`, `quan-tri.ps1`, `upload.mjs`, khung server. Đã sửa tên, cổng (4720), biến `XSLIDE_*`.
+- **Xưởng phim** (`D:\MISA-project\xuong-phim`, repo `tuannhh/xuong-phim`): nguồn gốc của `platform.mjs`, `drive.mjs`, `telegram.mjs`, `autostart.mjs`, `boot.mjs`, `quan-tri.ps1`, `upload.mjs`, khung server. Đã sửa tên, cổng (4760), biến `XSLIDE_*`.
 - **Skill `misa-html-deck`**: bắt buộc phải có trên máy (`~/.claude/skills/misa-html-deck` hoặc biến `XSLIDE_SKILL`).

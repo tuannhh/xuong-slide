@@ -10,7 +10,7 @@ import { IS_WIN, ROOT } from './platform.mjs';
 export const CONF_DIR = process.env.XSLIDE_CONFIG_DIR || path.join(os.homedir(), '.config', 'xuong-slide');
 export const DATA_DIR = process.env.XSLIDE_DATA_DIR || path.join(ROOT, 'data');
 export const JOBS_DIR = path.join(DATA_DIR, 'jobs');
-export const PORT = +(process.env.PORT || 4720);
+export const PORT = +(process.env.PORT || 4760);
 
 // Quy tắc của người dùng: kết quả lưu ở ổ D (Windows), không ổ C. Máy khác: thư mục Documents.
 const defaultOutput = () => {

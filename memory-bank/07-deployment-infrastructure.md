@@ -8,7 +8,7 @@ Chạy `node tools/deck.mjs doctor` (hoặc Thiết lập → Kiểm tra máy): 
 
 | Cách | Lệnh |
 |---|---|
-| Máy chủ + trang | `node tools/web/server.mjs` hoặc `start.cmd` → `http://localhost:4720` |
+| Máy chủ + trang | `node tools/web/server.mjs` hoặc `start.cmd` → `http://localhost:4760` |
 | CLI | `node tools/deck.mjs new --from tai-lieu.docx --pages 20 --theme ocean-fresh --logo logo.png --logo-pos top-right` |
 | Kiểm thử | `npm test` |
 
@@ -18,7 +18,7 @@ Cổng đã có Xưởng slide khác: bản chạy tay thoát êm (mã 0); bản
 
 | Biến | Ý nghĩa | Mặc định |
 |---|---|---|
-| `PORT` | Cổng | 4720 |
+| `PORT` | Cổng | 4760 |
 | `XSLIDE_CONFIG_DIR` | Thư mục cấu hình theo máy | `~/.config/xuong-slide` |
 | `XSLIDE_DATA_DIR` | Nơi chứa `jobs/`, `last-logo/` | `<repo>/data` |
 | `XSLIDE_OUTPUT_DIR` | Thư mục kết quả mặc định | `D:\MISA-project\Xuong-slide-output` (Windows có ổ D) |
