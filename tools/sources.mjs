@@ -1,14 +1,14 @@
-// Gom và đọc tài liệu gốc của một việc: file tải lên + đường dẫn trên máy + link Google Drive + nội dung dán vào.
+// Gom và đọc tài liệu gốc của một việc: file tải lên + đường dẫn trên máy + link tài liệu (Google, Gamma, web…) + nội dung dán vào.
 //   data/jobs/<id>/input/uploads/   file tải lên từ form / Telegram
-//   data/jobs/<id>/input/drive/     bản tải về từ Drive
+//   data/jobs/<id>/input/links/     bản tải về từ link (drive/ cho Google, web/ cho trang web)
 //   data/jobs/<id>/input/paste.md   nội dung dán vào
 //   data/jobs/<id>/work/source/     kết quả đọc: source.md, index.json, images/ (tools/extract.py)
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import * as drive from './drive.mjs';
-import { SRC_EXT, expandHome, safeName } from './options.mjs';
+import { fetchLink } from './links.mjs';
+import { SRC_EXT, expandHome, linksOf, safeName } from './options.mjs';
 import { skillPython } from './skill.mjs';
 import { jobDir } from './jobs.mjs';
 import { saveStream } from './upload.mjs';
@@ -24,10 +24,10 @@ export function listUploads(id) {
   return fs.existsSync(d) ? fs.readdirSync(d).filter((f) => !f.startsWith('.') && !f.endsWith('.part')).sort().map((name) => ({ name, size: fs.statSync(path.join(d, name)).size })) : [];
 }
 
-/** Lưu một file tài liệu tải lên (luồng dữ liệu thô). Chỉ nhận đuôi tài liệu/ảnh; không nhận SVG/HTML. */
+/** Lưu một file tài liệu tải lên (luồng dữ liệu thô). Chỉ nhận đuôi tài liệu/ảnh/HTML (chỉ đọc chữ); không nhận SVG. */
 export async function saveUpload(id, name, req) {
   const n = safeName(name);
-  if (!n || !SRC_EXT.test(n)) throw Object.assign(new Error('Chỉ nhận Word, PDF, PowerPoint, Excel, ảnh (JPG/PNG/WEBP/GIF), TXT/MD/CSV.'), { code: 400 });
+  if (!n || !SRC_EXT.test(n)) throw Object.assign(new Error('Chỉ nhận Word, PDF, PowerPoint, Excel, HTML, ảnh (JPG/PNG/WEBP/GIF), TXT/MD/CSV.'), { code: 400 });
   return saveStream(uploadsDir(id), n, req, UPLOAD_MAX, 'File quá 300 MB.');
 }
 export function removeUpload(id, name) {
@@ -66,10 +66,14 @@ export async function prepare(id, spec, { signal, log }) {
     if (!fs.existsSync(abs)) { log(`! Không thấy trên máy: ${p}`); continue; }
     inputs.push(abs);
   }
-  for (const link of spec.sources.driveLinks) {
-    log(`Tải tài liệu từ Google Drive: ${link}`);
-    try { inputs.push(...(await drive.fetchMaterial(link, path.join(dir, 'input', 'drive'), { log, signal }))); }
-    catch (e) { if (signal?.aborted) throw e; log(`! ${e.message}`); }
+  const webFiles = new Map(); // tên file → link, để cảnh báo trang web gần như không có chữ
+  for (const link of linksOf(spec)) {
+    log(`Tải tài liệu từ link: ${link}`);
+    try {
+      const r = await fetchLink(link, path.join(dir, 'input', 'links'), { log, signal });
+      inputs.push(...r.paths);
+      if (r.web) for (const p of r.paths) webFiles.set(path.basename(p), link);
+    } catch (e) { if (signal?.aborted) throw e; log(`! ${e.message}`); }
   }
   if (spec.sources.paste.trim()) {
     const f = path.join(dir, 'input', 'paste', 'noi-dung-dan-vao.md');
@@ -77,13 +81,14 @@ export async function prepare(id, spec, { signal, log }) {
     fs.writeFileSync(f, spec.sources.paste);
     inputs.push(f);
   }
-  if (!inputs.length) throw new Error('Chưa lấy được tài liệu nào: thêm file, đường dẫn, link Google Drive hoặc dán nội dung.');
+  if (!inputs.length) throw new Error('Chưa lấy được tài liệu nào: thêm file, đường dẫn, link tài liệu hoặc dán nội dung.');
   log('Đọc tài liệu (văn bản + ảnh)…');
   const out = path.join(dir, 'work', 'source');
   fs.rmSync(out, { recursive: true, force: true });
   const index = await extract(out, inputs, { signal, log });
   const errors = index.files.filter((f) => f.error);
   for (const f of errors) log(`! ${f.name}: ${f.error}`);
+  for (const f of index.files) if (!f.error && webFiles.has(f.name) && f.chars < 300) log(`! Trang ${webFiles.get(f.name)} chỉ đọc được ${f.chars} ký tự: có thể trang cần đăng nhập hoặc nội dung nạp bằng JavaScript. Nên xuất tài liệu ra PDF/PPTX/HTML rồi đính kèm file, hoặc dán nội dung.`);
   const usable = index.files.filter((f) => !f.error && (f.chars > 0 || f.type === 'image'));
   if (!usable.length) throw new Error(`Không đọc được nội dung nào từ tài liệu đã đưa vào${errors.length ? `: ${errors.map((f) => `${f.name} (${f.error})`).join('; ')}` : ''}.`);
   log(`Đã đọc ${usable.length} tài liệu, ${index.chars.toLocaleString('vi-VN')} ký tự${index.images.length ? `, ${index.images.length} ảnh` : ''}${index.pagesHint ? `, bản gốc ${index.pagesHint} trang` : ''}.`);

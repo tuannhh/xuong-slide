@@ -62,11 +62,11 @@ try {
             <button type="button" role="tab" data-t="upload" aria-selected="true">Tải file lên<span class="b" id="bUpload"></span></button>
             <button type="button" role="tab" data-t="path" aria-selected="false">Đường dẫn trên máy<span class="b" id="bPath"></span></button>
             <button type="button" role="tab" data-t="paste" aria-selected="false">Dán nội dung<span class="b" id="bPaste"></span></button>
-            <button type="button" role="tab" data-t="drive" aria-selected="false">Link Google Drive<span class="b" id="bDrive"></span></button>
+            <button type="button" role="tab" data-t="link" aria-selected="false">Link tài liệu<span class="b" id="bLink"></span></button>
           </div>
           <div data-pane="upload" role="tabpanel">
-            <div class="drop" id="drop" tabindex="0" role="button" aria-label="Chọn file tài liệu gốc"><i data-icon="upload" data-size="24"></i><b>Kéo thả file vào đây hoặc bấm để chọn</b><span>Word, PDF, PowerPoint, Excel, TXT/MD, ảnh (mỗi file tối đa 300 MB)</span></div>
-            <input type="file" id="fileIn" multiple hidden accept=".pdf,.doc,.docx,.pptx,.xlsx,.csv,.txt,.md,.markdown,.jpg,.jpeg,.png,.webp,.gif,.bmp">
+            <div class="drop" id="drop" tabindex="0" role="button" aria-label="Chọn file tài liệu gốc"><i data-icon="upload" data-size="24"></i><b>Kéo thả file vào đây hoặc bấm để chọn</b><span>Word, PDF, PowerPoint, Excel, HTML, TXT/MD, ảnh (mỗi file tối đa 300 MB)</span></div>
+            <input type="file" id="fileIn" multiple hidden accept=".pdf,.doc,.docx,.pptx,.xlsx,.csv,.txt,.md,.markdown,.html,.htm,.jpg,.jpeg,.png,.webp,.gif,.bmp">
             <ul class="files" id="fileList"></ul>
           </div>
           <div data-pane="path" role="tabpanel" hidden>
@@ -79,26 +79,30 @@ try {
             <textarea id="paste" class="mds-textarea" rows="9" placeholder="Dán toàn bộ nội dung bài viết, ghi chú, dàn ý…"></textarea>
             <p class="hint" id="pasteCount"></p>
           </div>
-          <div data-pane="drive" role="tabpanel" hidden>
-            <label class="f" for="drives">Link Google Drive chứa file gốc, mỗi dòng một link</label>
-            <textarea id="drives" class="mds-textarea" rows="3" placeholder="https://drive.google.com/file/d/…&#10;https://docs.google.com/document/d/…"></textarea>
-            <p class="hint" id="driveHint"></p>
+          <div data-pane="link" role="tabpanel" hidden>
+            <label class="f" for="links">Link tới tài liệu, mỗi dòng một link</label>
+            <textarea id="links" class="mds-textarea" rows="4" placeholder="https://docs.google.com/document/d/…&#10;https://gamma.app/docs/…&#10;https://drive.google.com/file/d/…&#10;https://example.com/bai-viet"></textarea>
+            <p class="hint">Dùng được: Google Docs / Slides / Sheets / Drive, Gamma, trang web công khai, link thẳng tới file PDF, Word, PowerPoint, Excel, HTML. Trang yêu cầu đăng nhập thì xưởng không đọc được — hãy tải file về rồi đính kèm.</p>
+            <p class="hint" id="linkHint"></p>
           </div>
         </section>
 
         <section class="card">
-          <div class="card-h"><h2>Logo</h2><p>Không bắt buộc</p></div>
-          <div class="logo-box">
-            <div class="logo-pick">
+          <div class="card-h"><h2>Logo</h2><p>Không bắt buộc</p>
+            <label class="hd-sw" title="Tắt thì bài không có logo; file logo đã chọn vẫn được giữ để bật lại"><span>Dùng logo trong bài</span><span class="mds-switch"><input type="checkbox" role="switch" id="logoOn" checked><i></i></span></label>
+          </div>
+          <div class="logo-box" id="logoBox">
+            <div class="logo-col">
+              <div class="lbl">File logo</div>
               <div class="logo-prev" id="logoPrev"><span class="mute">Chưa có logo</span></div>
               <div class="btns"><button type="button" class="mds-btn neutral" id="logoBtn">Chọn file logo</button><button type="button" class="mds-btn ghost danger-text" id="logoDel" hidden>Bỏ logo</button></div>
               <input type="file" id="logoIn" hidden accept=".png,.jpg,.jpeg,.webp">
-              <p class="hint">PNG (nên nền trong suốt), JPG hoặc WEBP. Cụm nhiều logo ghép chung một ảnh cũng được.</p>
             </div>
-            <div>
+            <div class="logo-col">
               <div class="lbl">Vị trí đặt logo trên mọi trang</div>
               <div class="pos" id="pos" role="radiogroup" aria-label="Vị trí logo"></div>
             </div>
+            <p class="hint">PNG (nên nền trong suốt), JPG hoặc WEBP. Cụm nhiều logo ghép chung một ảnh cũng được.</p>
           </div>
         </section>
 
@@ -139,6 +143,8 @@ try {
             <textarea id="notes" class="mds-textarea" rows="3" maxlength="4000" placeholder="Ví dụ: người nghe là kế toán trưởng; nhấn mạnh các mốc thời hạn; giọng văn trang trọng…"></textarea></div>
           <div class="sw-list">
             <label class="sw-row"><span class="sw-t"><b>Cho Claude tra cứu thêm trên web</b><span>Bổ sung số liệu, ví dụ. Tắt nếu tài liệu có tính bảo mật.</span></span><span class="mds-switch"><input type="checkbox" role="switch" id="web"><i></i></span></label>
+            <label class="sw-row"><span class="sw-t"><b>Vẽ ảnh minh hoạ bằng Codex</b><span id="illusNote">Dùng hạn mức tạo ảnh của tài khoản Codex trên máy này. Mỗi ảnh khoảng 1 phút; lỗi hoặc hết hạn mức thì bài vẫn xuất bình thường, chỉ thiếu ảnh.</span></span><span class="mds-switch"><input type="checkbox" role="switch" id="illusOn"><i></i></span></label>
+            <div class="sw-sub" id="illusBox" hidden><label for="illusMax">Số ảnh tối đa</label><input type="number" class="mds-input narrow" id="illusMax" min="1" max="8" step="1" value="4"><span class="mute small">Claude chỉ vẽ ở trang thật sự cần, không nhất thiết đủ số này.</span></div>
           </div>
           <details class="more">
             <summary><i data-icon="chevron-right" data-size="16"></i>Tuỳ chọn xuất file và AI</summary>

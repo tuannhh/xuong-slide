@@ -1,4 +1,4 @@
-# Đọc tài liệu gốc (Word, PDF, PowerPoint, Excel, văn bản, ảnh) thành một file Markdown để Claude đọc.
+# Đọc tài liệu gốc (Word, PDF, PowerPoint, Excel, HTML, văn bản, ảnh) thành một file Markdown để Claude đọc.
 # Chạy bằng python của skill misa-html-deck (có sẵn pymupdf, python-pptx):
 #   python -X utf8 -I extract.py --out <thư-mục-ra> <đầu-vào>...   (đầu vào: file hoặc thư mục)
 # Ra:  <out>/source.md     toàn bộ văn bản, chia theo file / trang / slide / mục
@@ -6,12 +6,14 @@
 #      <out>/images/       ảnh người dùng đưa vào (Claude đọc được bằng công cụ Read)
 # Không dùng thư viện ngoài cho Word/Excel (đọc thẳng XML trong file zip) nên chạy được với môi trường tối thiểu.
 import argparse, json, re, shutil, sys, zipfile
+from html.parser import HTMLParser
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
 W = '{http://schemas.openxmlformats.org/wordprocessingml/2006/main}'
 IMG = {'.png', '.jpg', '.jpeg', '.webp', '.gif', '.bmp'}
 TXT = {'.txt', '.md', '.markdown', '.csv'}
+HTML = {'.html', '.htm'}
 MAX_FILE_CHARS = 400_000
 
 
@@ -132,6 +134,85 @@ def read_xlsx(p):
     return '\n\n'.join(parts), None
 
 
+class _Html(HTMLParser):
+    """HTML → Markdown thô: chỉ lấy chữ nhìn thấy được, không bao giờ chạy script. Bài HTML dạng slide
+    (<section class="slide">, như deck của misa-html-deck) được chia thành "### Slide N"."""
+    SKIP = {'script', 'style', 'noscript', 'template', 'svg', 'canvas', 'iframe', 'head', 'nav', 'form', 'button', 'select', 'option', 'textarea', 'object', 'embed'}
+    BLOCK = {'p', 'div', 'section', 'article', 'main', 'header', 'footer', 'aside', 'ul', 'ol', 'table', 'tr', 'blockquote', 'figure', 'figcaption', 'pre', 'dl', 'dt', 'dd', 'br', 'hr'}
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.out, self.title, self.slides = [], '', 0
+        self._skip = {}
+        self._in_title = False
+
+    def handle_starttag(self, tag, attrs):
+        a = dict(attrs)
+        if tag == 'title':
+            self._in_title = True
+        if tag in self.SKIP:
+            self._skip[tag] = self._skip.get(tag, 0) + 1
+            return
+        if sum(self._skip.values()):
+            return
+        if tag == 'section' and 'slide' in (a.get('class') or '').split():
+            self.slides += 1
+            self.out.append(f'\n\n### Slide {self.slides}\n\n')
+        elif re.fullmatch(r'h[1-6]', tag):
+            self.out.append('\n\n' + '#' * int(tag[1]) + ' ')
+        elif tag == 'li':
+            self.out.append('\n- ')
+        elif tag in ('td', 'th'):
+            self.out.append(' | ')
+        elif tag == 'img' and (a.get('alt') or '').strip():
+            self.out.append(f" [ảnh: {a['alt'].strip()}] ")
+        elif tag in self.BLOCK:
+            self.out.append('\n')
+
+    def handle_endtag(self, tag):
+        if tag == 'title':
+            self._in_title = False
+        if tag in self.SKIP:
+            if self._skip.get(tag):
+                self._skip[tag] -= 1
+            return
+        if sum(self._skip.values()):
+            return
+        if re.fullmatch(r'h[1-6]', tag):
+            self.out.append('\n\n')
+        elif tag in self.BLOCK or tag == 'li':
+            self.out.append('\n')
+
+    def handle_data(self, data):
+        if self._in_title:
+            self.title += data
+        if sum(self._skip.values()):
+            return
+        self.out.append(data)
+
+
+def read_html(p):
+    raw = Path(p).read_bytes()
+    try:
+        text = raw.decode('utf-8')
+    except UnicodeDecodeError:
+        m = re.search(rb'charset=["\']?([\w-]+)', raw[:4096], re.I)
+        try:
+            text = raw.decode(m.group(1).decode('ascii') if m else 'cp1252', errors='replace')
+        except LookupError:
+            text = raw.decode('utf-8', errors='replace')
+    parser = _Html()
+    parser.feed(text)
+    parser.close()
+    body = ''.join(parser.out)
+    lines = [re.sub(r'[ \t ]+', ' ', ln).strip() for ln in body.split('\n')]
+    body = re.sub(r'\n{3,}', '\n\n', '\n'.join(re.sub(r'^\|\s*|\s*\|$', '', ln) if ln.startswith('|') else ln for ln in lines)).strip()
+    title = re.sub(r'\s+', ' ', parser.title).strip()
+    if title and not body.startswith('# '):
+        body = f'# {title}\n\n{body}'
+    return body, (parser.slides or None)
+
+
 def collect(inputs):
     files = []
     for s in inputs:
@@ -170,6 +251,8 @@ def main():
                 text, pages = read_pptx(f)
             elif ext == '.xlsx':
                 text, pages = read_xlsx(f)
+            elif ext in HTML:
+                text, pages = read_html(f)
             elif ext in TXT:
                 text, pages = f.read_text(encoding='utf-8', errors='replace'), None
             elif ext in ('.doc', '.ppt', '.xls'):

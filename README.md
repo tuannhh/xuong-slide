@@ -1,6 +1,6 @@
 # Xưởng slide
 
-Biến tài liệu gốc (Word, PDF, PowerPoint, Excel, văn bản, link Google Drive) thành bài trình chiếu **HTML tự chứa + PDF + PowerPoint sửa được**, bằng skill [`misa-html-deck`](https://github.com/tuannhh/html-presentation-skill-claude) và Claude Code chạy ngầm. Có form web, CLI, bot Telegram, Google Drive và tự chạy cùng Windows.
+Biến tài liệu gốc (Word, PDF, PowerPoint, Excel, HTML, văn bản, link tài liệu) thành bài trình chiếu **HTML tự chứa + PDF + PowerPoint sửa được**, bằng skill [`misa-html-deck`](https://github.com/tuannhh/html-presentation-skill-claude) và Claude Code chạy ngầm. Có form web, CLI, bot Telegram, Google Drive và tự chạy cùng Windows.
 
 *English: a local app that turns source documents into HTML/PDF/PPTX decks using the `misa-html-deck` skill and headless Claude Code. Web form, CLI, Telegram bot, Google Drive upload, Windows autostart. UI text is Vietnamese.*
 
@@ -15,11 +15,11 @@ node tools/web/server.mjs         # mở http://localhost:4760   (hoặc bấm �
 
 ## Form web (http://localhost:4760)
 
-1. **Tài liệu gốc**: tải file lên, nhập đường dẫn trên máy, dán nội dung, hoặc link Google Drive (dùng được nhiều cách cùng lúc).
+1. **Tài liệu gốc**: tải file lên (kể cả HTML), nhập đường dẫn trên máy, dán nội dung, hoặc link tài liệu — Google Docs/Slides/Sheets/Drive, Gamma, trang web công khai, link thẳng tới file (dùng được nhiều cách cùng lúc).
 2. **Logo** (PNG/JPG/WEBP) + **vị trí**: trên/dưới × trái/giữa/phải.
 3. **Số trang**: giữ nguyên bản gốc, để Claude tự sáng tạo, hoặc chọn số trang (3–80, máy kiểm đúng số này).
 4. **Giao diện**: tone màu (theme), màu nhấn, font tiêu đề/nội dung, viết hoa tiêu đề, hiện thanh tiến trình, hiện số trang.
-5. Tên bài, yêu cầu thêm, cho phép tra web, xuất PDF/PPTX, lưu Google Drive, model Claude.
+5. Tên bài, yêu cầu thêm, cho phép tra web, **vẽ ảnh minh hoạ bằng Codex** (tuỳ chọn, cần Codex CLI đã đăng nhập; dùng hạn mức ảnh của tài khoản Codex, tối đa 8 ảnh/bài, lỗi hay hết hạn mức thì bài vẫn xuất bình thường), xuất PDF/PPTX, lưu Google Drive, model Claude.
 
 Trang **Thiết lập**: thư mục kết quả (mặc định `D:\MISA-project\Xuong-slide-output`), model Claude, kiểm tra máy, Telegram, Google Drive, tự khởi động cùng Windows.
 
@@ -38,7 +38,7 @@ Danh sách cờ đầy đủ: `node tools/deck.mjs help`. Kết quả nằm ở 
 
 ## Telegram
 
-Tạo bot với @BotFather → dán token ở Thiết lập → gửi `/start <mã 6 số>` cho bot. Sau đó gửi file/link Drive/đoạn chữ dài cho bot: bot lập bản nháp, bạn chọn số trang rồi bấm Bắt đầu; xong bot gửi PDF/PPTX về. Lệnh: `/giup /trangthai /danhsach /lay /huy /huybo`. Mỗi ứng dụng nên dùng bot riêng.
+Tạo bot với @BotFather → dán token ở Thiết lập → gửi `/start <mã 6 số>` cho bot. Sau đó gửi file/link tài liệu/đoạn chữ dài cho bot: bot lập bản nháp, bạn chọn số trang rồi bấm Bắt đầu; xong bot gửi PDF/PPTX về. Lệnh: `/giup /trangthai /danhsach /lay /huy /huybo`. Mỗi ứng dụng nên dùng bot riêng.
 
 ## Google Drive
 
@@ -56,7 +56,7 @@ Tạo OAuth client kiểu **Desktop app** ở Google Cloud, dán JSON ở Thiế
 npm test
 ```
 
-34 kiểm thử: làm sạch thiết lập, CSS 6 vị trí logo, prompt, kho việc, CLI, đọc tài liệu, và tích hợp máy chủ thật với claude giả + Bot API Telegram giả (không tốn token, không chạm dữ liệu thật).
+67 kiểm thử: làm sạch thiết lập, CSS 6 vị trí logo, prompt, kho việc, CLI, đọc tài liệu, và tích hợp máy chủ thật với claude giả + Bot API Telegram giả (không tốn token, không chạm dữ liệu thật).
 
 ## Lưu ý
 

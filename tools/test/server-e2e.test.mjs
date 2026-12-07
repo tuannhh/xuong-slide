@@ -85,7 +85,7 @@ test('tài sản MDS: chỉ phục vụ đúng tệp trong web/mds và web/ui, �
 test('meta: đủ theme, font, 6 vị trí logo, giới hạn số trang, 6 bước', { skip: SKIP }, async () => {
   const { body } = await api('GET', '/api/meta');
   assert.ok(body.themes.length >= 15); assert.ok(body.fonts.length >= 6); assert.equal(body.logoPositions.length, 6);
-  assert.deepEqual(body.pages, { min: 3, max: 80 }); assert.equal(body.steps.length, 6);
+  assert.deepEqual(body.pages, { min: 3, max: 80 }); assert.equal(body.steps.length, 6); assert.equal(typeof body.codex, 'boolean', 'meta cho biết máy có codex hay không');
 });
 
 test('thiết lập: sai thư mục/model/keepJobs bị từ chối', { skip: SKIP }, async () => {
@@ -105,6 +105,16 @@ test('tạo việc: thiếu nguồn, upload sai đuôi/SVG, xoá file, logo sai'
   const j = (await api('GET', `/api/jobs/${id}`)).body;
   assert.deepEqual(j.uploads.map((u) => u.name), ['x.md']); assert.deepEqual(j.spec.sources.uploads, ['x.md']);
   assert.equal((await api('DELETE', `/api/jobs/${id}/upload?name=x.md`)).body.uploads.length, 0);
+  assert.equal((await up('bai-giang.html', '<section class="slide"><h1>Xin chào</h1></section>')).status, 200, 'file HTML đính kèm được nhận (chỉ đọc chữ)');
+  assert.deepEqual((await api('GET', `/api/jobs/${id}`)).body.uploads.map((u) => u.name), ['bai-giang.html']);
+  assert.equal((await api('DELETE', `/api/jobs/${id}/upload?name=bai-giang.html`)).body.uploads.length, 0);
+  // link tài liệu: nhận Google/Gamma/web, từ chối giao thức lạ; việc cũ lưu bằng driveLinks vẫn hiện đúng
+  const put = (links) => api('PUT', `/api/jobs/${id}/spec`, { spec: { title: 'nháp', sources: { links }, logo: { use: false } } });
+  const okLinks = ['https://gamma.app/docs/abc', 'https://docs.google.com/document/d/1AbCdEfGhIjKlMnOpQrStUvWxYz012345/edit'];
+  const pr = await put(okLinks); assert.equal(pr.status, 200); assert.deepEqual((await api('GET', `/api/jobs/${id}`)).body.spec.sources.links, okLinks);
+  assert.equal((await api('GET', `/api/jobs/${id}`)).body.spec.logo.use, false, 'công tắc logo được lưu');
+  assert.equal((await put(['ftp://x.com/a'])).status, 400);
+  assert.equal((await put([])).status, 200, 'gỡ link để việc lại không có nguồn');
   assert.equal((await fetch(`${base}/api/jobs/${id}/logo?name=l.svg`, { method: 'POST', headers: { 'x-xslide': '1' }, body: '<svg/>' })).status, 400);
   assert.equal((await api('POST', `/api/jobs/${id}/start`)).status, 400);
   assert.equal((await api('GET', '/api/jobs/..%2f..%2fx')).status, 404);

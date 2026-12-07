@@ -207,7 +207,7 @@ const EXPORT = {
   'application/vnd.google-apps.presentation': ['application/vnd.openxmlformats-officedocument.presentationml.presentation', '.pptx'],
   'application/vnd.google-apps.spreadsheet': ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', '.xlsx'],
 };
-const READABLE = /\.(pdf|docx?|pptx|xlsx|csv|txt|md|jpe?g|png|webp|gif|bmp)$/i;
+const READABLE = /\.(pdf|docx?|pptx|xlsx|csv|txt|md|markdown|html?|jpe?g|png|webp|gif|bmp)$/i;
 const MAX_FILES = 200, MAX_BYTES = 300 * 1024 * 1024;
 
 // Nhận các dạng link: /file/d/<id>, /drive/folders/<id>, open?id=<id>, docs.google.com/<loại>/d/<id>

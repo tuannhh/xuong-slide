@@ -47,6 +47,26 @@ Mục mới thêm lên đầu hoặc cuối theo thứ tự thời gian; mỗi m
 
 ---
 
+### 5. Công tắc dùng logo, "Link tài liệu", file HTML đính kèm (2026-12-07)
+
+**Yêu cầu:** (1) lựa chọn có dùng logo trong bài; (2) "Link Google Drive" đổi thành "Link tài liệu" vì thực tế có thể là Google Docs, Gamma…; (3) file đính kèm có thể là HTML vì chủ dự án làm nhiều tài liệu dưới dạng HTML.
+**Đã làm:** `spec.logo.use` (công tắc trên form, cờ `--no-logo`, `logoOn()` ở pipeline/Telegram); `spec.sources.links` thay `driveLinks` (đọc được dữ liệu cũ), `tools/links.mjs` tải Google (qua Drive) hoặc trang/tệp web công khai; `extract.py` đọc HTML (chữ nhìn thấy, chia "### Slide N" cho deck HTML, đếm số trang); `SRC_EXT`/form/Telegram nhận `.html/.htm`. Telegram nhận mọi link http(s) khi tin chỉ gồm link.
+**Why:** giữ file logo nhưng tắt được (không phải xoá rồi chọn lại); link tài liệu đa dạng hơn Drive; HTML là định dạng nguồn thật của chủ dự án. Tải link từ máy chủ là bề mặt SSRF mới nên chặn địa chỉ nội bộ và giới hạn kích thước/thời gian (xem `08`).
+**Đã kiểm:** `npm test` (thêm `links-html.test.mjs`, ca upload HTML + `links` + `logo.use` trong e2e); đọc thử deck HTML thật 21 slide cho đúng 21 trang; giao diện trên trình duyệt (công tắc logo, tab link, báo lỗi link, nhận .html/từ chối .exe).
+**Chưa kiểm:** link Gamma/Google thật (cần link công khai/tài khoản), trang nạp bằng JavaScript.
+
+---
+
+### 6. Vẽ ảnh minh hoạ bằng Codex (tuỳ chọn) (2026-12-07)
+
+**Yêu cầu:** "nếu trên máy người dùng có Codex thì tận dụng skill và quota tạo ảnh của Codex (model terra 6.1 medium)" → chủ dự án chốt "Làm đi".
+**Đã làm:** `spec.illustrations {use, max}` (công tắc + số ảnh tối đa trên form, `--ai-images[-max]` ở CLI); `tools/codex.mjs` (`readJobs`, `runCodexImage`, `generateImages`, `missingRefs`); `pipeline.mjs` chèn bước vẽ ảnh sau mỗi lượt Claude, thêm mục "ẢNH MINH HOẠ" vào `authorPrompt` và cho phép sửa `jobs.json` (khi tắt vẫn dặn "không tạo ảnh AI"); `doctor` thêm mục tuỳ chọn `codex`; `meta.codex` khoá công tắc khi máy không có codex; `codex.test.mjs` (14 ca, dùng `fake-codex.mjs` và `fake-claude` mở rộng).
+**Why:** hạn mức ảnh của Codex đã trả sẵn trong gói của chủ dự án, không cần khoá API/Gemini như `gen_images.py` của skill. Claude khai báo ảnh cùng lúc soạn slide (biết trang nào cần) rồi ứng dụng vẽ — thay vì Claude tự gọi codex — để giữ quyền Claude hẹp (không thêm Bash) và để lỗi/hết hạn mức không làm hỏng bài (cảnh báo + Claude gỡ khung ảnh trống). Mặc định tắt vì mỗi ảnh ~1 phút và tốn hạn mức. Không ép model: dùng cấu hình sẵn của Codex trên máy.
+**Đã kiểm:** `npm test`; chạy thật một lần `generateImages` với codex thật (1 ảnh, 44 giây, PNG 1,3 MB đúng nội dung, đúng phong cách yêu cầu); giao diện trên trình duyệt (công tắc, ô số ảnh, tóm tắt, chi tiết việc).
+**Chưa kiểm:** một bài đầy đủ Claude thật + Codex thật (tốn token và hạn mức); chất lượng chọn trang/prompt ảnh của Claude trên tài liệu thật; chế độ Codex chưa đăng nhập.
+
+---
+
 ### 4. Đổi giao diện sang MISA Design System 2.0, chỉ desktop (2026-12-07)
 
 **Yêu cầu:** "đổi UI sang dùng misa design system, không cần bản mobile".

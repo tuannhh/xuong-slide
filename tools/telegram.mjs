@@ -3,7 +3,7 @@
 // Cấu hình lưu theo MÁY ở ~/.config/xuong-slide/telegram.json (quyền 600, ngoài repo, chứa mã bot):
 //   { token, botName, chatId, chatName, code, notify: { done, error, boot }, offset }
 // Liên kết: gửi "/start <mã 6 số>" (mã hiện ở trang Thiết lập) → chat đó thành chủ bot; chat khác bị bỏ qua.
-// Gửi một file Word/PDF/PPTX/Excel/văn bản, link Google Drive hoặc đoạn chữ dài cho bot → bot lập "bản nháp" việc với thiết lập
+// Gửi một file Word/PDF/PPTX/Excel/HTML/văn bản, link tài liệu (Google, Gamma, web…) hoặc đoạn chữ dài cho bot → bot lập "bản nháp" việc với thiết lập
 // của lần tạo gần nhất trên form, hiện nút chọn số trang + Bắt đầu. Bắt đầu = gọi API của chính máy chủ (127.0.0.1 + x-xslide).
 // Nút bấm (callback_data ≤ 64 byte) mang mã việc (17 ký tự), không mang dữ liệu khác.
 import fs from 'node:fs';
@@ -11,8 +11,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { CONF_DIR, PORT, loadSettings, writeJsonAtomic, readJsonFile } from './config.mjs';
 import * as jobs from './jobs.mjs';
-import * as drive from './drive.mjs';
-import { SRC_EXT, safeName } from './options.mjs';
+import { SRC_EXT, isUrl, linksOf, logoOn, safeName } from './options.mjs';
 import { saveBuffer } from './upload.mjs';
 
 const FILE = path.join(CONF_DIR, 'telegram.json');
@@ -128,14 +127,14 @@ const pagesKey = (spec) => (spec.pages.mode === 'count' ? String(spec.pages.coun
 const draftSummary = (id) => {
   const spec = jobs.readSpec(id);
   const up = fs.existsSync(path.join(jobs.jobDir(id), 'input', 'uploads')) ? fs.readdirSync(path.join(jobs.jobDir(id), 'input', 'uploads')).filter((f) => !f.endsWith('.part')) : [];
-  const parts = [...up.map((n) => `📄 ${n}`), ...spec.sources.driveLinks.map(() => '🔗 link Google Drive'), ...(spec.sources.paste ? [`📝 đoạn chữ ${spec.sources.paste.length.toLocaleString('vi-VN')} ký tự`] : [])];
-  return `Đã nhận:\n${parts.join('\n') || '(chưa có tài liệu)'}\n\nThiết lập lấy theo lần tạo gần nhất trên form (theme ${spec.theme === 'auto' ? 'Claude chọn' : spec.theme}, font ${spec.fonts.head || 'theo theme'}, ${spec.logo.file ? 'có logo' : 'không logo'}).\nChọn số trang rồi bấm Bắt đầu. Gửi thêm file nếu còn tài liệu khác.`;
+  const parts = [...up.map((n) => `📄 ${n}`), ...linksOf(spec).map((l) => `🔗 ${l.length > 60 ? `${l.slice(0, 57)}…` : l}`), ...(spec.sources.paste ? [`📝 đoạn chữ ${spec.sources.paste.length.toLocaleString('vi-VN')} ký tự`] : [])];
+  return `Đã nhận:\n${parts.join('\n') || '(chưa có tài liệu)'}\n\nThiết lập lấy theo lần tạo gần nhất trên form (theme ${spec.theme === 'auto' ? 'Claude chọn' : spec.theme}, font ${spec.fonts.head || 'theo theme'}, ${logoOn(spec) ? 'có logo' : 'không logo'}).\nChọn số trang rồi bấm Bắt đầu. Gửi thêm file nếu còn tài liệu khác.`;
 };
 
 async function ensureDraft(chatId) {
   const d = drafts.get(chatId);
   if (d && Date.now() - d.at < 30 * 60 * 1000 && jobs.exists(d.id) && jobs.readStatus(d.id).state === 'draft') { d.at = Date.now(); return d.id; }
-  const { id } = await api('POST', '/api/jobs', { spec: { ...loadSettings().form, sources: { paste: '', localPaths: [], driveLinks: [], uploads: [] }, title: '' }, source: 'telegram', start: false });
+  const { id } = await api('POST', '/api/jobs', { spec: { ...loadSettings().form, sources: { paste: '', localPaths: [], links: [], uploads: [] }, title: '' }, source: 'telegram', start: false });
   drafts.set(chatId, { id, at: Date.now() });
   return id;
 }
@@ -143,8 +142,8 @@ const patchSpec = (id, fn) => { const s = jobs.readSpec(id); fn(s); jobs.writeSp
 
 async function downloadDoc(id, doc) {
   const name = safeName(doc.file_name || 'tai-lieu');
-  if (!SRC_EXT.test(name)) return `Chưa đọc được loại file "${name}". Gửi Word, PDF, PowerPoint, Excel, TXT/MD.`;
-  if (doc.file_size > GET_MAX) return `File "${name}" lớn hơn 20 MB: Telegram không cho bot tải. Hãy dùng trang web, hoặc gửi link Google Drive.`;
+  if (!SRC_EXT.test(name)) return `Chưa đọc được loại file "${name}". Gửi Word, PDF, PowerPoint, Excel, HTML, TXT/MD.`;
+  if (doc.file_size > GET_MAX) return `File "${name}" lớn hơn 20 MB: Telegram không cho bot tải. Hãy dùng trang web, hoặc gửi link tài liệu.`;
   const f = await call('getFile', { file_id: doc.file_id });
   const r = await fetch(`${BASE}/file/bot${read().token}/${f.file_path}`, { signal: AbortSignal.timeout(120000) });
   if (!r.ok) return `Không tải được "${name}" (${r.status}).`;
@@ -171,7 +170,7 @@ async function onMessage(m) {
     if (!c.chatId) {
       if (!code || code !== c.code) return reply(chatId, 'Gửi: /start <mã 6 số> — mã hiện ở trang Thiết lập của Xưởng slide.');
       update({ chatId, chatName: [m.chat.first_name, m.chat.last_name].filter(Boolean).join(' ') || m.chat.username || String(chatId), code: '' });
-      return reply(chatId, '✓ Đã liên kết. Gửi file Word/PDF/PowerPoint, link Google Drive hoặc đoạn nội dung để tôi làm slide. Gõ /giup để xem cách dùng.');
+      return reply(chatId, '✓ Đã liên kết. Gửi file Word/PDF/PowerPoint/HTML, link tài liệu hoặc đoạn nội dung để tôi làm slide. Gõ /giup để xem cách dùng.');
     }
     return reply(chatId, 'Đã liên kết rồi. Gõ /giup.');
   }
@@ -187,10 +186,11 @@ async function onMessage(m) {
   }
   if (text) {
     const urls = text.match(URL_RE) ?? [];
-    const driveUrls = urls.filter((u) => drive.parseLink(u));
-    if (driveUrls.length) { const id = await ensureDraft(chatId); patchSpec(id, (s) => { for (const u of driveUrls) if (!s.sources.driveLinks.includes(u)) s.sources.driveLinks.push(u); }); return showDraft(chatId, id); }
+    // tin chỉ gồm link (kèm vài chữ ghi chú) → link tài liệu; tin dài có chèn link giữa bài → vẫn là nội dung dán
+    const links = [...new Set(urls.map((u) => u.replace(/[)\].,;]+$/, '')).filter(isUrl))];
+    if (links.length && text.replace(URL_RE, '').trim().length < 120) { const id = await ensureDraft(chatId); patchSpec(id, (s) => { s.sources.links = linksOf(s).slice(); for (const u of links) if (!s.sources.links.includes(u)) s.sources.links.push(u); delete s.sources.driveLinks; }); return showDraft(chatId, id); }
     if (text.length >= 200) { const id = await ensureDraft(chatId); patchSpec(id, (s) => { s.sources.paste = [s.sources.paste, text].filter(Boolean).join('\n\n'); }); return showDraft(chatId, id); }
-    return reply(chatId, 'Chưa hiểu. Gửi file tài liệu, link Google Drive hoặc dán đoạn nội dung dài (từ 200 ký tự). Gõ /giup.');
+    return reply(chatId, 'Chưa hiểu. Gửi file tài liệu, link tài liệu (Google Docs/Drive, Gamma, trang web…) hoặc dán đoạn nội dung dài (từ 200 ký tự). Gõ /giup.');
   }
 }
 
@@ -209,7 +209,7 @@ async function sendResult(chatId, id, kind) {
 async function onCommand(chatId, cmd, arg) {
   if (cmd === 'giup' || cmd === 'help') return reply(chatId, [
     'Xưởng slide — cách dùng',
-    '• Gửi file Word/PDF/PowerPoint/Excel/TXT (≤ 20 MB), link Google Drive, hoặc dán đoạn nội dung dài → tôi lập bản nháp, bạn chọn số trang rồi bấm Bắt đầu.',
+    '• Gửi file Word/PDF/PowerPoint/Excel/HTML/TXT (≤ 20 MB), link tài liệu (Google Docs/Drive, Gamma, trang web), hoặc dán đoạn nội dung dài → tôi lập bản nháp, bạn chọn số trang rồi bấm Bắt đầu.',
     '• Thiết lập khác (theme, font, logo, vị trí logo, viết hoa tiêu đề, tiến trình, số trang…) lấy theo lần tạo gần nhất trên form web; muốn đổi thì tạo một lần trên form.',
     '/trangthai — việc đang chạy · /danhsach — các việc gần đây',
     '/lay [mã] [pdf|pptx|html] — gửi file kết quả (không ghi mã = việc xong gần nhất)',

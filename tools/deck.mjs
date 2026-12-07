@@ -6,23 +6,23 @@
 //   node tools/deck.mjs themes | fonts | doctor
 //   node tools/deck.mjs autostart on|off|status|boot-on|boot-off|restart
 // Tuỳ chọn của `new` (đúng các lựa chọn trên form):
-//   --from <đường dẫn | link Google Drive>   lặp lại được; --text "nội dung" | --paste-file f.md
-//   --title "Tên" --logo logo.png --logo-pos top-right|top-left|top-center|bottom-left|bottom-center|bottom-right
+//   --from <đường dẫn | link tài liệu: Google Docs/Drive, Gamma, trang web, link thẳng tới file>   lặp lại được; --text "nội dung" | --paste-file f.md
+//   --title "Tên" --logo logo.png --logo-pos top-right|top-left|top-center|bottom-left|bottom-center|bottom-right  --no-logo (không dùng logo trong bài)
 //   --pages auto|keep|<số>    --theme <id|auto> --accent #RRGGBB --font-head <khoá> --font-body <khoá>
 //   --upper (tiêu đề viết hoa)  --no-progress  --no-page-number  --no-web  --notes "yêu cầu thêm"
+//   --ai-images [--ai-images-max <1-8>] (nhờ Codex vẽ ảnh minh hoạ, cần máy có lệnh codex)
 //   --no-pdf --no-pptx  --drive (lưu Google Drive)  --model sonnet|opus|haiku --effort low|medium|high|xhigh|max
 //   --spec spec.json (nạp trọn bộ thiết lập)  --no-run (chỉ tạo việc, in mã)
 import fs from 'node:fs';
 import path from 'node:path';
 import { isMain, killTree } from './platform.mjs';
-import { cleanSpec, SPEC_DEFAULT, LOGO_EXT, safeName, expandHome } from './options.mjs';
+import { cleanSpec, SPEC_DEFAULT, LOGO_EXT, isUrl, safeName, expandHome } from './options.mjs';
 import * as jobs from './jobs.mjs';
-import * as drive from './drive.mjs';
 import { runJob } from './pipeline.mjs';
 import { fonts, themes } from './skill.mjs';
 import { loadSettings } from './config.mjs';
 
-const FLAG_BOOL = new Set(['upper', 'no-progress', 'no-page-number', 'no-web', 'no-pdf', 'no-pptx', 'drive', 'no-run', 'json']);
+const FLAG_BOOL = new Set(['no-logo', 'ai-images', 'upper','no-progress', 'no-page-number', 'no-web', 'no-pdf', 'no-pptx', 'drive', 'no-run', 'json']);
 const FLAG_MULTI = new Set(['from']);
 
 export function parseArgs(argv) {
@@ -43,12 +43,15 @@ export function parseArgs(argv) {
 export function specFromArgs(opt) {
   const base = opt.spec ? JSON.parse(fs.readFileSync(opt.spec, 'utf8')) : {};
   const s = { ...SPEC_DEFAULT(), ...base, sources: { ...SPEC_DEFAULT().sources, ...(base.sources ?? {}) } };
-  for (const f of opt.from ?? []) (drive.parseLink(f) ? s.sources.driveLinks : s.sources.localPaths).push(f);
+  if (!Array.isArray(s.sources.links)) s.sources.links = [];
+  for (const f of opt.from ?? []) (isUrl(f) ? s.sources.links : s.sources.localPaths).push(f);
   if (opt.text) s.sources.paste = [s.sources.paste, opt.text].filter(Boolean).join('\n\n');
   if (opt['paste-file']) s.sources.paste = [s.sources.paste, fs.readFileSync(opt['paste-file'], 'utf8')].filter(Boolean).join('\n\n');
   if (opt.title) s.title = opt.title;
   if (opt.logo) s.logo = { ...(s.logo ?? {}), file: safeName(path.basename(opt.logo)) };
   if (opt['logo-pos']) s.logo = { ...(s.logo ?? {}), pos: opt['logo-pos'] };
+  if (opt['no-logo']) s.logo = { ...(s.logo ?? {}), use: false };
+  if (opt['ai-images'] || opt['ai-images-max']) s.illustrations = { ...(s.illustrations ?? {}), use: true, ...(opt['ai-images-max'] ? { max: +opt['ai-images-max'] } : {}) };
   if (opt.pages) s.pages = /^\d+$/.test(opt.pages) ? { mode: 'count', count: +opt.pages } : { mode: opt.pages, count: s.pages?.count ?? 20 };
   if (opt.theme) s.theme = opt.theme;
   if (opt.accent) s.accent = opt.accent;
@@ -130,7 +133,7 @@ async function main() {
     case 'themes': for (const t of themes()) console.log(`${t.id.padEnd(16)} ${t.dark ? '[tối] ' : ''}${t.label}`); return;
     case 'fonts': for (const f of fonts()) console.log(`${f.key.padEnd(16)} ${f.family}`); return;
     case 'settings': console.log(JSON.stringify(loadSettings(), null, 1)); return;
-    case 'doctor': { const { checks } = await import('./doctor.mjs'); const c = checks(); for (const x of c) console.log(`${x.ok ? '✓' : '✗'} ${x.label}: ${x.detail}${x.ok ? '' : `\n    → ${x.fix}`}`); process.exit(c.every((x) => x.ok) ? 0 : 1); return; }
+    case 'doctor': { const { checks } = await import('./doctor.mjs'); const c = checks(); for (const x of c) console.log(`${x.ok ? '✓' : '✗'} ${x.label}: ${x.detail}${x.ok ? '' : `\n    → ${x.fix}`}`); process.exit(c.every((x) => x.ok || x.optional) ? 0 : 1); return; }
     case 'autostart': {
       const a = await import('./autostart.mjs');
       const sub = pos[0] ?? 'status';

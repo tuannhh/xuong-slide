@@ -10,7 +10,8 @@ import * as jobs from './jobs.mjs';
 import * as sk from './skill.mjs';
 import { prepare } from './sources.mjs';
 import { runClaude } from './claude.mjs';
-import { LOGO_POSITIONS } from './options.mjs';
+import { LOGO_POSITIONS, logoOn, illusOn } from './options.mjs';
+import { codexBin, generateImages, readJobs, missingRefs } from './codex.mjs';
 import * as drive from './drive.mjs';
 
 const STEP_IDX = Object.fromEntries(jobs.STEPS.map((s, i) => [s.id, i]));
@@ -128,17 +129,18 @@ export function authorPrompt(spec, ctx) {
     ? '- Theme: tự chọn một theme hợp nhất với nội dung và khán giả trong themes.md, ghi vào "theme" của deck.json (nhã nhặn, dễ đọc; tránh theme tối nếu nội dung nghiêm túc).'
     : `- Theme đã chốt: ${spec.theme}. KHÔNG đổi theme, font, màu trong deck.json.`);
   if (ctx.hasLogo) L.push(`- Logo người dùng đưa nằm ở ${POS_LABEL[spec.logo.pos]} mọi trang: ứng dụng tự đặt. KHÔNG dùng data-nologo, KHÔNG thêm .biglogo ở bìa, và để chừa vùng ${spec.logo.pos.startsWith('top') ? 'phía trên' : 'phía dưới'} cho logo (không đặt chữ/khối đè lên).`);
-  else L.push('- Không có logo: không thêm logo nào vào slide.');
+  else L.push(spec.logo?.use === false ? '- Người dùng chọn KHÔNG dùng logo trong bài: không thêm logo nào vào slide (kể cả logo mặc định của template), không chừa chỗ cho logo.' : '- Không có logo: không thêm logo nào vào slide.');
   L.push(`- Chữ tiêu đề ${spec.titleUpper ? 'VIẾT HOA (ứng dụng tự bật)' : 'viết thường theo câu (ứng dụng tự đặt), đừng gõ hoa toàn bộ tiêu đề'}.`);
   L.push(`- Thanh tiến trình ${spec.showProgress ? 'hiện' : 'ẩn'}, số trang ${spec.showPageNumber ? 'hiện' : 'ẩn'}: ứng dụng tự xử lý, không cần làm gì thêm.`);
   L.push(spec.web
     ? '- Được tra cứu thêm trên web (WebSearch/WebFetch) để bổ sung số liệu, căn cứ khi tài liệu thiếu; mọi thông tin thêm phải ghi nguồn ở dòng `.src` của trang và báo trong ghi chú diễn giả. Không bịa số liệu.'
     : '- CHỈ dùng nội dung trong tài liệu gốc: không thêm sự kiện, số liệu, trích dẫn nào bên ngoài.');
+  if (ctx.illus) L.push(`- ẢNH MINH HOẠ: người dùng bật ảnh do Codex vẽ. Chọn TỐI ĐA ${ctx.illus} trang thật sự cần ảnh (bìa, mở đầu phần, ẩn dụ cho một khái niệm); không bắt buộc đủ số này, không thêm cho có. Mỗi ảnh gồm HAI việc: (a) trong src/slides.html đặt khối ảnh đúng markup của skill (<div class="im" data-im="<id>" style="width:…;height:…"> cho ảnh minh hoạ, xem patterns.md; .ph[data-ph="<id>"] cho ảnh tràn), (b) thêm một mục vào jobs.json ở thư mục dự án (tạo file nếu chưa có): [{"id":"<id>","aspect":"1:1|4:3|3:4|16:9|9:16","prompt":"<tiếng Anh: chủ thể cụ thể, ẩn dụ cho nội dung trang> + đuôi phong cách theo theme ở themes.md mục 'Phong cách ảnh minh hoạ theo theme'"}]. id chỉ gồm a-z, 0-9, _ và không trùng nhau; aspect khớp tỉ lệ khung đã đặt trên slide. Prompt tuyệt đối không có chữ, số, logo trong ảnh. KHÔNG tự tạo file ảnh: sau khi bạn soạn xong, ứng dụng nhờ Codex vẽ rồi đặt vào assets/img/<id>.png trước khi build. Lúc bạn chạy node check.mjs ảnh chưa có nên khung ảnh trống là bình thường.`);
   if (spec.notes) L.push(`- Yêu cầu thêm của người dùng: ${spec.notes}`);
   L.push('', '## Quy tắc bắt buộc');
-  L.push('- Chỉ được sửa: src/slides.html, src/notes.json (đúng một chuỗi cho mỗi slide, rút gọn từ nội dung để diễn giả đọc), src/custom.css (chỉ phần BÊN DƯỚI dòng `/* xuong-slide:end */`, không sửa trong khối xuong-slide), và deck.json (chỉ title, output, parts, motion; không đụng theme/fonts/logo/title_case/palette đã chốt).');
+  L.push('- Chỉ được sửa: src/slides.html, src/notes.json (đúng một chuỗi cho mỗi slide, rút gọn từ nội dung để diễn giả đọc), src/custom.css (chỉ phần BÊN DƯỚI dòng `/* xuong-slide:end */`, không sửa trong khối xuong-slide), và deck.json (chỉ title, output, parts, motion; không đụng theme/fonts/logo/title_case/palette đã chốt)' + (ctx.illus ? ', và jobs.json (danh sách ảnh minh hoạ cần vẽ).' : '.'));
   L.push('- Mỗi slide đúng markup của skill; chỉ dùng icon có trong icons.json; không CSS opacity trên phần tử có data-a; không text-wrap:balance; tránh dòng cuối chỉ một từ (đừng dùng <br> hay &nbsp; tuỳ tiện).');
-  L.push('- Tiêu đề dạng kết luận, một ý một trang, tối đa khoảng 6 dòng chữ mỗi trang, đổi bố cục liên tục (không quá 2 trang cùng loại liền nhau), có biểu đồ/sơ đồ/so sánh khi dữ liệu cho phép. Không tạo ảnh AI; dùng icon, biểu đồ, sơ đồ vẽ bằng class của skill.');
+  L.push('- Tiêu đề dạng kết luận, một ý một trang, tối đa khoảng 6 dòng chữ mỗi trang, đổi bố cục liên tục (không quá 2 trang cùng loại liền nhau), có biểu đồ/sơ đồ/so sánh khi dữ liệu cho phép. ' + (ctx.illus ? 'Ảnh minh hoạ chỉ qua jobs.json như mục ẢNH MINH HOẠ ở trên; còn lại dùng icon, biểu đồ, sơ đồ vẽ bằng class của skill.' : 'Không tạo ảnh AI; dùng icon, biểu đồ, sơ đồ vẽ bằng class của skill.'));
   L.push('- Số liệu ví dụ/giả định phải ghi rõ "ví dụ giả định" trên slide. Không chép nguyên văn dài; viết lại ngắn gọn.');
   L.push('- Shell chỉ chạy được đúng lệnh `node check.mjs` (chạy nguyên văn, không thêm cd, pipe, ls, grep, cat): mọi lệnh khác bị chặn. Đọc/tìm/ghi file bằng Read, Glob, Grep, Write, Edit; thư mục làm việc hiện tại đã là thư mục dự án.');
   L.push('- Không hỏi lại người dùng: có gì chưa rõ thì chọn phương án hợp lý nhất và ghi trong câu trả lời cuối.');
@@ -146,9 +148,9 @@ export function authorPrompt(spec, ctx) {
   return L.join('\n');
 }
 
-export function fixPrompt(problems) {
+export function fixPrompt(problems, { illus = 0 } = {}) {
   return ['Bài trình chiếu trong thư mục này cần sửa các điểm sau, giữ nguyên phần còn lại (đã đúng):', ...problems.map((p) => `- ${p}`),
-    '', 'Shell chỉ chạy được đúng `node check.mjs` (nguyên văn, không cd/pipe/ls/grep); đọc, tìm, ghi file bằng Read/Glob/Grep/Write/Edit.', 'Sau khi sửa chạy `node check.mjs`, đọc review/sheet.jpg bằng Read để kiểm lại. Vẫn chỉ được sửa src/slides.html, src/notes.json, phần dưới khối xuong-slide của src/custom.css và title/output/parts của deck.json. notes.json phải có đúng một chuỗi cho mỗi slide. Kết thúc bằng một dòng: đã sửa gì.'].join('\n');
+    '', 'Shell chỉ chạy được đúng `node check.mjs` (nguyên văn, không cd/pipe/ls/grep); đọc, tìm, ghi file bằng Read/Glob/Grep/Write/Edit.', 'Sau khi sửa chạy `node check.mjs`, đọc review/sheet.jpg bằng Read để kiểm lại. Vẫn chỉ được sửa src/slides.html, src/notes.json, phần dưới khối xuong-slide của src/custom.css và title/output/parts của deck.json' + (illus ? ', và jobs.json (ảnh minh hoạ do Codex vẽ, tối đa ' + illus + ' ảnh; ảnh nào được báo là không tạo được thì BỎ khối ảnh đó khỏi slide, thay bằng icon/sơ đồ/bố cục khác, đừng để khung trống; không tự tạo file ảnh)' : '') + '. notes.json phải có đúng một chuỗi cho mỗi slide. Kết thúc bằng một dòng: đã sửa gì.'].join('\n');
 }
 
 // ───────── xuất file
@@ -201,7 +203,7 @@ export async function runJob(id, { signal } = {}) {
     for (const p of src.originals) { try { if (fs.statSync(p).isFile() && fs.statSync(p).size < 60 * 1024 * 1024) fs.copyFileSync(p, path.join(orig, path.basename(p))); else if (fs.statSync(p).isDirectory()) fs.cpSync(p, orig, { recursive: true }); } catch { /* bỏ qua */ } }
     // logo
     let logoRel = null, ratio = 2;
-    if (spec.logo.file) {
+    if (logoOn(spec)) {
       const lf = path.join(dir, 'input', 'logo', spec.logo.file);
       if (fs.existsSync(lf)) {
         logoRel = `assets/logo-nguoi-dung${path.extname(lf).toLowerCase()}`;
@@ -217,7 +219,10 @@ export async function runJob(id, { signal } = {}) {
     // 3. Claude soạn slide
     const pagesTarget = spec.pages.mode === 'count' ? spec.pages.count : spec.pages.mode === 'keep' ? src.index.pagesHint ?? null : null;
     const ai = { model: spec.ai?.model || settings.ai.model, effort: spec.ai?.effort || settings.ai.effort };
-    const ctx = { pagesTarget, hasLogo: !!logoRel };
+    // ảnh minh hoạ do Codex vẽ (tuỳ chọn): chỉ chạy khi người dùng bật VÀ máy có lệnh codex; thiếu codex thì bài vẫn làm, không ảnh AI
+    const illus = illusOn(spec) && !!codexBin() ? spec.illustrations.max : 0;
+    if (illusOn(spec) && !illus) { warnings.push('Đã bật ảnh minh hoạ bằng Codex nhưng máy chưa có lệnh codex nên bài làm không có ảnh AI (cài Codex CLI và chạy "codex login").'); log('! Máy chưa có lệnh codex nên bỏ qua ảnh minh hoạ.'); }
+    const ctx = { pagesTarget, hasLogo: !!logoRel, illus };
     step('author', 0);
     let calls = 0;
     const claudeStep = async (prompt, label) => {
@@ -228,7 +233,16 @@ export async function runJob(id, { signal } = {}) {
       log(`Claude xong${r.costUsd ? ` (${r.turns} lượt, ~$${r.costUsd.toFixed(2)})` : ''}.`);
       return r;
     };
+    // Codex vẽ các ảnh còn thiếu trong jobs.json vào assets/img (lỗi/hết hạn mức → cảnh báo, ảnh thiếu do Claude gỡ ở vòng sửa)
+    const imageStep = async () => {
+      if (!illus) return;
+      step('author', 0.85, 'Codex tạo ảnh minh hoạ');
+      const r = await generateImages(project, { max: illus, signal, log }); check();
+      if (r.made.length) log(`Codex đã tạo ${r.made.length} ảnh: ${r.made.join(', ')}.`);
+      for (const x of r.failed) { const w = `Không tạo được ảnh minh hoạ "${x.id}": ${x.error}`; if (!warnings.includes(w)) warnings.push(w); }
+    };
     await claudeStep(authorPrompt(spec, ctx), `Claude soạn slide (model ${ai.model}, mức suy nghĩ ${ai.effort})…`);
+    await imageStep();
 
     // 4. kiểm tra: build, số trang, ghi chú, bố cục
     step('check');
@@ -242,6 +256,10 @@ export async function runJob(id, { signal } = {}) {
       let notes = [];
       try { notes = readJson(path.join(project, 'src', 'notes.json')); } catch { problems.push('src/notes.json không đọc được (phải là mảng JSON, một chuỗi cho mỗi slide).'); }
       if (Array.isArray(notes) && n && notes.length !== n) problems.push(`src/notes.json có ${notes.length} mục nhưng có ${n} slide: phải đúng một chuỗi cho mỗi slide.`);
+      if (illus) {
+        problems.push(...readJobs(path.join(project, 'jobs.json'), illus).problems);
+        for (const id of missingRefs(project)) problems.push(`Ảnh "${id}" (data-im/data-ph) chưa có file trong assets/img (Codex không tạo được hoặc chưa có trong jobs.json): bỏ khối ảnh đó khỏi slide hoặc thay bằng icon/sơ đồ/bố cục khác, đừng để khung trống.`);
+      }
       return { problems, n };
     };
     let v = verify();
@@ -252,7 +270,8 @@ export async function runJob(id, { signal } = {}) {
     if (v.problems.length) {
       log(`! Cần sửa: ${v.problems.join(' / ')}`);
       step('author', 0.9, 'Claude sửa theo kiểm tra');
-      await claudeStep(fixPrompt(v.problems), 'Claude sửa theo kết quả kiểm tra…');
+      await claudeStep(fixPrompt(v.problems, { illus }), 'Claude sửa theo kết quả kiểm tra…');
+      await imageStep();
       v = verify(); applyDeckOptions(project, spec, { logoRel }); writeCustomCss(project, appBlock(spec, { ratio, hasLogo: !!logoRel })); b = build(project);
       if (!b.ok) throw new Error(`Build vẫn lỗi sau khi sửa: ${b.out.split('\n').slice(-6).join(' | ')}`);
       for (const p of v.problems) { warnings.push(p); log(`! Còn: ${p}`); }
@@ -265,7 +284,8 @@ export async function runJob(id, { signal } = {}) {
     if (lint.length) {
       log(`! Bố cục còn ${lint.length} điểm: ${lint.slice(0, 6).join(' / ')}`);
       step('author', 0.95, 'Claude sửa bố cục');
-      await claudeStep(fixPrompt(lint.map((l) => `Lỗi bố cục: ${l}`)), 'Claude sửa lỗi bố cục…');
+      await claudeStep(fixPrompt(lint.map((l) => `Lỗi bố cục: ${l}`), { illus }), 'Claude sửa lỗi bố cục…');
+      await imageStep();
       applyDeckOptions(project, spec, { logoRel }); writeCustomCss(project, appBlock(spec, { ratio, hasLogo: !!logoRel }));
       b = build(project);
       if (!b.ok) throw new Error(`Build lỗi sau khi sửa bố cục: ${b.out.split('\n').slice(-6).join(' | ')}`);

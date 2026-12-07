@@ -2,11 +2,11 @@
 
 ## Dự án là gì
 
-**Xưởng slide** là ứng dụng chạy tại máy, biến tài liệu gốc (Word, PDF, PowerPoint, Excel, văn bản, link Google Drive) thành bài trình chiếu HTML tự chứa, kèm bản PDF và PPTX sửa được. Phần dựng slide dùng skill `misa-html-deck` (repo `tuannhh/html-presentation-skill-claude`); phần sáng tác nội dung và bố cục do Claude Code chạy ngầm (`claude -p`).
+**Xưởng slide** là ứng dụng chạy tại máy, biến tài liệu gốc (Word, PDF, PowerPoint, Excel, HTML, văn bản, link tài liệu: Google Docs/Drive, Gamma, trang web) thành bài trình chiếu HTML tự chứa, kèm bản PDF và PPTX sửa được. Phần dựng slide dùng skill `misa-html-deck` (repo `tuannhh/html-presentation-skill-claude`); phần sáng tác nội dung và bố cục do Claude Code chạy ngầm (`claude -p`).
 
 Ba cách vào, cùng một lõi xử lý:
 
-1. **Form web** (`http://localhost:4760`): tải file / nhập đường dẫn / dán nội dung / link Drive, chọn logo + vị trí, số trang, font, tone màu, viết hoa tiêu đề, thanh tiến trình, số trang.
+1. **Form web** (`http://localhost:4760`): tải file (kể cả HTML) / nhập đường dẫn / dán nội dung / link tài liệu, chọn có dùng logo hay không + logo + vị trí, số trang, font, tone màu, viết hoa tiêu đề, thanh tiến trình, số trang, và (tuỳ chọn) nhờ Codex vẽ ảnh minh hoạ.
 2. **CLI** `node tools/deck.mjs new --from ...`: xử lý thật nằm ở đây.
 3. **Bot Telegram**: gửi file/link/đoạn chữ cho bot, chọn số trang, bấm Bắt đầu; xong bot gửi PDF/PPTX về.
 

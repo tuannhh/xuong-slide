@@ -7,7 +7,7 @@
 | Phương thức + đường dẫn | Việc | Ghi chú |
 |---|---|---|
 | `GET /`, `/app.js`, `/style.css`, `/favicon.svg`, `/mds/**`, `/ui/**` | Giao diện | Danh sách trắng (`STATIC`, dựng lúc khởi động; `/mds` và `/ui` chỉ nhận `.css/.js/.woff2`), không phục vụ file tuỳ ý |
-| `GET /api/meta` | Theme, font, vị trí logo, giới hạn số trang, model, mặc định, thiết lập, form lần trước, `steps` | Form dựng từ đây |
+| `GET /api/meta` | Theme, font, vị trí logo, giới hạn số trang, model, mặc định, thiết lập, form lần trước, `steps`, `codex` (máy có lệnh codex không) | Form dựng từ đây |
 | `GET /api/doctor` | Kết quả `doctor.checks()` | |
 | `GET/PUT /api/settings` | Đọc/lưu `outputDir`, `ai`, `driveUpload`, `keepJobs` | `outputDir` phải tuyệt đối và ghi được |
 | `GET /api/last-logo?name=` | Ảnh logo gần nhất | Chỉ png/jpg/webp, tên qua `safeName` |
@@ -35,7 +35,7 @@
 
 `new` (tạo + chạy ngay), `run <id>`, `list`, `status <id>`, `log <id>`, `cancel <id>`, `themes`, `fonts`, `settings`, `doctor`, `autostart on|off|status|restart|boot-on|boot-off`.
 
-Cờ của `new` (khớp từng lựa chọn trên form): `--from` (lặp lại được; đường dẫn hoặc link Drive), `--text`, `--paste-file`, `--title`, `--logo`, `--logo-pos top-left|top-center|top-right|bottom-left|bottom-center|bottom-right`, `--pages auto|keep|<số>`, `--theme <id|auto>`, `--accent #RRGGBB`, `--font-head`, `--font-body`, `--upper`, `--no-progress`, `--no-page-number`, `--no-web`, `--notes`, `--no-pdf`, `--no-pptx`, `--drive`, `--model`, `--effort`, `--spec file.json`, `--no-run`.
+Cờ của `new` (khớp từng lựa chọn trên form): `--from` (lặp lại được; đường dẫn, hoặc link http(s) tới tài liệu), `--text`, `--paste-file`, `--title`, `--logo`, `--logo-pos top-left|top-center|top-right|bottom-left|bottom-center|bottom-right`, `--no-logo`, `--ai-images` (nhờ Codex vẽ ảnh minh hoạ), `--ai-images-max <1-8>`, `--pages auto|keep|<số>`, `--theme <id|auto>`, `--accent #RRGGBB`, `--font-head`, `--font-body`, `--upper`, `--no-progress`, `--no-page-number`, `--no-web`, `--notes`, `--no-pdf`, `--no-pptx`, `--drive`, `--model`, `--effort`, `--spec file.json`, `--no-run`.
 
 Mã thoát: 0 khi xong, 1 khi lỗi/huỷ.
 
@@ -45,8 +45,8 @@ Liên kết: gửi `/start <mã 6 số>` (mã hiện ở trang Thiết lập). C
 
 | Lệnh / hành động | Việc |
 |---|---|
-| Gửi file Word/PDF/PPTX/Excel/TXT (≤ 20 MB, giới hạn của bot) | Lập bản nháp, hiện nút chọn số trang + Bắt đầu |
-| Gửi link Google Drive / đoạn chữ ≥ 200 ký tự | Thêm vào bản nháp |
+| Gửi file Word/PDF/PPTX/Excel/HTML/TXT (≤ 20 MB, giới hạn của bot) | Lập bản nháp, hiện nút chọn số trang + Bắt đầu |
+| Gửi link tài liệu (tin chỉ gồm link, kèm ≤ 120 ký tự ghi chú) / đoạn chữ ≥ 200 ký tự | Thêm vào bản nháp; tin dài có chèn link giữa bài vẫn là nội dung dán |
 | `/giup`, `/trangthai`, `/danhsach` | Hướng dẫn, việc đang chạy, việc gần đây |
 | `/lay [mã] [pdf\|pptx\|html]` | Gửi file kết quả (≤ 49 MB) |
 | `/huy`, `/huybo` | Huỷ việc đang chạy; bỏ bản nháp |

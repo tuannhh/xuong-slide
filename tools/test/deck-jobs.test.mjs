@@ -25,12 +25,15 @@ test('specFromArgs: đủ các lựa chọn của form', () => {
   const { opt } = parseArgs(['--from', 'D:\\x\\a.docx', '--from', 'https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQrStUvWxYz012345/view', '--text', 'nội dung', '--title', 'Tên',
     '--logo', 'D:\\l.png', '--logo-pos', 'bottom-left', '--pages', 'keep', '--theme', 'auto', '--accent', '#112233', '--font-head', 'inter', '--upper', '--no-progress', '--no-page-number', '--no-web', '--notes', 'ghi chú', '--no-pdf', '--drive', '--model', 'opus', '--effort', 'high']);
   const s = specFromArgs(opt);
-  assert.deepEqual(s.sources.localPaths, ['D:\\x\\a.docx']); assert.equal(s.sources.driveLinks.length, 1); assert.equal(s.sources.paste, 'nội dung');
+  assert.deepEqual(s.sources.localPaths, ['D:\\x\\a.docx']); assert.equal(s.sources.links.length, 1); assert.equal(s.sources.paste, 'nội dung');
   assert.equal(s.title, 'Tên'); assert.equal(s.logo.file, 'l.png'); assert.equal(s.logo.pos, 'bottom-left');
   assert.deepEqual(s.pages, { mode: 'keep', count: 20 }); assert.equal(s.accent, '#112233'); assert.equal(s.fonts.head, 'inter');
   assert.equal(s.titleUpper, true); assert.equal(s.showProgress, false); assert.equal(s.showPageNumber, false); assert.equal(s.web, false);
   assert.deepEqual(s.outputs, { html: true, pdf: false, pptx: true }); assert.equal(s.driveUpload, true); assert.deepEqual(s.ai, { model: 'opus', effort: 'high' });
   assert.deepEqual(specFromArgs(parseArgs(['--pages', '30']).opt).pages, { mode: 'count', count: 30 });
+  assert.deepEqual(specFromArgs(parseArgs([]).opt).illustrations, { use: false, max: 4 });
+  assert.deepEqual(specFromArgs(parseArgs(['--ai-images']).opt).illustrations, { use: true, max: 4 });
+  assert.deepEqual(specFromArgs(parseArgs(['--ai-images-max', '6']).opt).illustrations, { use: true, max: 6 });
 });
 
 test('createFromSpec: tạo việc nháp, chép logo, từ chối logo SVG', () => {

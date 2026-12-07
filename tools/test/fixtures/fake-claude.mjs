@@ -11,6 +11,10 @@ const want = +(/ĐÚNG (\d+)/.exec(prompt)?.[1] ?? 6);
 const bad = process.env.FAKE_BAD === '1' && !isFix && /ĐÚNG \d+/.test(prompt);
 const n = bad ? Math.max(1, want - 1) : want;
 const logoNote = /Không có logo/.test(prompt) ? 'khong-logo' : 'co-logo';
+// ảnh minh hoạ: lượt soạn có mục "ẢNH MINH HOẠ" → thêm 2 khối data-im + jobs.json; lượt sửa mà được báo thiếu ảnh thì gỡ các khối đó
+const illusAuthor = /ẢNH MINH HOẠ/.test(prompt);
+const dropImgs = isFix && /chưa có file trong assets\/img/.test(prompt);
+const keepImgs = isFix && /jobs\.json/.test(prompt) && !dropImgs;
 const denied = argv.includes('--allowedTools') ? argv.slice(argv.indexOf('--allowedTools') + 1).filter((a) => !a.startsWith('--')) : [];
 
 if (!isFix || bad === false) {
@@ -20,6 +24,10 @@ if (!isFix || bad === false) {
       ? `<section class="slide cover" data-p="1" data-title="Bìa" data-k="Mở đầu"><div class="ck">Giả lập</div><h1 class="ttl">Bài thử nghiệm tự động</h1><p class="sub">Tạo bởi fake-claude (${logoNote})</p></section>`
       : `<section class="slide" data-p="${i}" data-title="Trang ${i}" data-k="Phần ${i}"><span class="t-bar"></span><h2 class="t">Ý chính của trang ${i} được nêu gọn</h2><p class="sub">Nội dung ngắn của trang ${i}.</p></section>`);
   }
+  if ((illusAuthor || keepImgs) && n >= 3) {
+    for (const [k, id] of [[1, 'hinh_a'], [2, 'hinh_b']]) slides[k] = slides[k].replace('</section>', `<div class="im" data-im="${id}" style="width:200px;height:200px"></div></section>`);
+  }
+  if (illusAuthor) fs.writeFileSync('jobs.json', JSON.stringify([{ id: 'hinh_a', aspect: '1:1', prompt: 'a calm lighthouse. flat vector' }, { id: 'hinh_b', aspect: '4:3', prompt: 'a stack of coins. flat vector' }]));
   fs.mkdirSync('src', { recursive: true });
   fs.writeFileSync(path.join('src', 'slides.html'), slides.join('\n\n'));
   fs.writeFileSync(path.join('src', 'notes.json'), JSON.stringify(Array.from({ length: n }, (_, i) => `Ghi chú trang ${i + 1}`)));

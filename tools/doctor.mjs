@@ -5,6 +5,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { findBash, isMain, which } from './platform.mjs';
 import { claudeBin } from './claude.mjs';
+import { codexBin } from './codex.mjs';
 import { trySkillDir, skillPython } from './skill.mjs';
 
 const exists = (p) => { try { return fs.existsSync(p); } catch { return false; } };
@@ -19,7 +20,7 @@ export function chromePath() {
 
 export function checks() {
   const out = [];
-  const add = (id, label, ok, detail, fix = '') => out.push({ id, label, ok: !!ok, detail: String(detail ?? ''), fix });
+  const add = (id, label, ok, detail, fix = '', optional = false) => out.push({ id, label, ok: !!ok, detail: String(detail ?? ''), fix, ...(optional ? { optional: true } : {}) });
   const major = +process.versions.node.split('.')[0];
   add('node', 'Node.js ≥ 22', major >= 22, `v${process.versions.node}`, 'Cài Node 22 trở lên (cần cho chụp trang bằng Chrome).');
   const sk = trySkillDir();
@@ -39,12 +40,14 @@ export function checks() {
   const cl = claudeBin();
   add('claude', 'Claude Code (lệnh claude)', cl, cl ?? 'chưa thấy', 'npm i -g @anthropic-ai/claude-code, rồi chạy "claude" và gõ /login một lần.');
   add('node-path', 'node có trong PATH (script xuất file gọi "node")', which('node'), which('node') ?? 'không có trong PATH', 'Thêm thư mục chứa node vào PATH của người dùng.');
+  const cx = codexBin();
+  add('codex', 'Codex CLI (tuỳ chọn — vẽ ảnh minh hoạ bằng hạn mức ảnh của Codex)', cx, cx ?? 'chưa thấy (không bắt buộc)', 'npm i -g @openai/codex rồi chạy "codex login" một lần. Không có Codex thì bài vẫn làm bình thường, chỉ không có ảnh AI.', true);
   return out;
 }
 
 if (isMain(import.meta.url)) {
   const c = checks();
   if (process.argv.includes('--json')) console.log(JSON.stringify(c, null, 1));
-  else { for (const x of c) console.log(`${x.ok ? '✓' : '✗'} ${x.label}: ${x.detail}${x.ok ? '' : `\n    → ${x.fix}`}`); }
-  process.exit(c.every((x) => x.ok) ? 0 : 1);
+  else { for (const x of c) console.log(`${x.ok ? '✓' : x.optional ? '–' : '✗'} ${x.label}: ${x.detail}${x.ok ? '' : `\n    → ${x.fix}`}`); }
+  process.exit(c.every((x) => x.ok || x.optional) ? 0 : 1);
 }

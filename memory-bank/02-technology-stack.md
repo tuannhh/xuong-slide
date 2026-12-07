@@ -11,6 +11,7 @@
 | Python | venv của skill (`skill/.venv`) cho `build.py` và `tools/extract.py` | Có sẵn pymupdf, python-pptx, Pillow |
 | Chụp trang | Chrome/Edge qua CDP (do skill gọi) | PDF/PPTX cần render thật |
 | AI | `claude -p --output-format stream-json` (Claude Code) | Dùng gói đăng nhập sẵn trên máy, không cần khoá API |
+| Ảnh AI (tuỳ chọn) | `codex exec --json` (Codex CLI) + skill `imagegen` | Dùng hạn mức ảnh của tài khoản Codex trên máy, không cần khoá API; không có codex thì bỏ qua |
 | Lưu trữ | File JSON trên đĩa (không CSDL) | Một người dùng, việc ít; xem `03` |
 | Google Drive | OAuth loopback + PKCE, scope `drive.file` (+ `drive.readonly` tuỳ chọn) | Không cần máy chủ trung gian |
 | Telegram | Bot API, long polling `getUpdates` | Không cần mở cổng/IP tĩnh |

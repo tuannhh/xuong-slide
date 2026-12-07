@@ -62,6 +62,23 @@ Mỗi bot chỉ được một nơi hỏi tin. Máy khác (hoặc Xưởng phim 
 
 Kế thừa từ Xưởng phim: không bọc nhóm nút bằng `<label>`; chỉ dùng `<label>` quanh đúng một input.
 
+## 16. Link tài liệu và file HTML
+
+- **Trang nạp bằng JavaScript** (Gamma, ứng dụng một trang) có thể chỉ cho vài chục ký tự khi tải bằng `fetch`: xưởng **không chạy trình duyệt** nên không đọc được phần dựng bằng JS. Hệ thống ghi cảnh báo khi trang < 300 ký tự; cách khắc phục: xuất tài liệu ra PDF/PPTX/HTML rồi đính kèm, hoặc dán nội dung. Chưa kiểm chứng với một link Gamma thật.
+- **Link cần đăng nhập** (401/403) không tải được; chỉ Google qua `drive.mjs` đọc được file riêng tư khi đã cấp quyền đọc Drive.
+- **Kiểm thử link dùng máy chủ giả ở localhost** nên phải đặt `XSLIDE_ALLOW_PRIVATE_LINKS=1` trong bài kiểm thử (rồi gỡ ngay); không bao giờ đặt biến này khi chạy thật.
+- **`links.mjs` import `options.mjs`** (không ngược lại) để tránh vòng import; `isUrl` nằm ở `options.mjs`.
+- **Thư mục tải cũ:** link Drive trước đây lưu ở `input/drive/`, nay ở `input/links/drive/` (bộ nhớ đệm `.drive-cache.json` đi theo).
+
+## 17. Ảnh minh hoạ bằng Codex
+
+- **Chạy `codex exec` ở chế độ `read-only` vẫn tạo được ảnh** (công cụ `image_gen` ghi ngoài sandbox), nên không cần `workspace-write`. Ảnh không nằm trong thư mục làm việc mà ở `~/.codex/generated_images/<thread_id>/exec-<uuid>.png`; chỉ biết `thread_id` qua sự kiện `thread.started` của `--json`.
+- **Prompt phải qua stdin (`-`)**: prompt có xuống dòng/ngoặc kép dài, truyền bằng đối số dễ vỡ trên Windows; lệnh còn in "Reading additional input from stdin..." ra stderr (không phải lỗi).
+- **Mỗi ảnh ~45–60 giây và tốn hạn mức ảnh của tài khoản Codex**: vì vậy mặc định tắt, tối đa 8 ảnh/bài. **Kiểm thử không bao giờ gọi codex thật** — dùng `tools/test/fixtures/fake-codex.mjs` qua `XSLIDE_CODEX_BIN` + `CODEX_HOME` tạm (một lần thử tay có chủ đích với codex thật được ghi ở `10`).
+- **Không ép model/mức suy nghĩ**: máy của chủ dự án đã đặt `gpt-5.6-terra`/medium trong `~/.codex/config.toml`; chỉ `XSLIDE_CODEX_MODEL` ghi đè.
+- **`which('codex')` trên Windows trả `codex.js`** (lần theo shim npm) nên `cmdOf` chạy bằng `node codex.js`.
+- **Ảnh Codex thường ~1 MB**: `build.py` nén lại khi nhúng vào HTML.
+
 ## 15. Giao diện MDS: các bẫy đã gặp
 
 - **`STATIC` dựng lúc khởi động:** thêm/xoá tệp trong `web/mds` hoặc `web/ui` cần khởi động lại máy chủ. Bản chạy qua tự khởi động giữ giao diện cũ cho đến khi `node tools/deck.mjs autostart restart` (chỉ khi không có việc đang chạy).
@@ -74,3 +91,5 @@ Kế thừa từ Xưởng phim: không bọc nhóm nút bằng `<label>`; chỉ 
 ## 14. Kiểm thử không được đụng dữ liệu thật
 
 Chạy máy chủ thử với `XSLIDE_DATA_DIR`, `XSLIDE_CONFIG_DIR`, `PORT` riêng (xem `tools/test/`). Nếu không, `settings.json`/`telegram.json` thật của chủ dự án bị ghi đè. Việc xuất file vẫn ghi vào `outputDir` trong `settings.json` của thư mục cấu hình đang dùng; với cấu hình thử trống thì là thư mục mặc định `D:\MISA-project\Xuong-slide-output` — đặt `XSLIDE_OUTPUT_DIR` khi thử.
+
+- **Đừng chạy `node tools/deck.mjs autostart restart` trong lúc `npm test` đang chạy:** lệnh này dừng mọi `server.mjs` của Xưởng slide, kể cả máy chủ thử của `server-e2e.test.mjs`, làm các ca e2e báo `ECONNREFUSED` (không phải lỗi mã). Chạy kiểm thử xong rồi mới khởi động lại máy chủ thật.

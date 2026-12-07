@@ -45,18 +45,20 @@ Sau khi Drive chuyển hướng về, hash có dạng `#/settings?drive=ok` ho�
 
 | Lựa chọn | Điều khiển | Trường spec |
 |---|---|---|
-| Tải file / đường dẫn / dán / link Drive | 4 tab có huy hiệu đếm; kéo thả | `sources.*` (file tải lên sau khi tạo việc) |
+| Tải file (gồm HTML) / đường dẫn / dán / link tài liệu | 4 tab có huy hiệu đếm; kéo thả; tab "Link tài liệu" nhận Google Docs/Drive, Gamma, trang web, link thẳng tới file (mỗi dòng một link) | `sources.*` (file tải lên sau khi tạo việc) |
+| Dùng logo trong bài | công tắc (mặc định bật); tắt thì vùng chọn logo mờ + `inert`, xem trước ẩn logo, tóm tắt ghi "không dùng", file logo vẫn được giữ và lưu | `logo.use` |
 | Logo + vị trí | chọn file + lưới 3×2 | `logo.file`, `logo.pos` |
 | Số trang | 3 radio (giữ nguyên / tự động / chọn số) | `pages` |
 | Font | 2 select (từ `/api/meta`) | `fonts` |
 | Viết hoa tiêu đề, tiến trình, số trang | công tắc | `titleUpper`, `showProgress`, `showPageNumber` |
+| Vẽ ảnh minh hoạ bằng Codex | công tắc (mặc định tắt; khoá và ghi cách cài khi `meta.codex` sai) + ô "Số ảnh tối đa" 1–8 hiện khi bật | `illustrations.use`, `illustrations.max` |
 | Tone màu | thẻ theme (kèm "Claude chọn") + màu nhấn tuỳ chọn | `theme`, `accent` |
 
 Hình xem trước (`#mini`) dựng bằng CSS từ chính các giá trị form (vị trí logo, in hoa, tiến trình, số trang, sáng/tối của theme); không phải kết quả render thật.
 
 ## Luồng gửi form (`submit()`)
 
-1. Kiểm phía trình duyệt (`problems`): có nguồn, số trang trong khoảng, đường dẫn tuyệt đối, link Drive đúng dạng, máy có `claude` và skill.
+1. Kiểm phía trình duyệt (`problems`): có nguồn, số trang trong khoảng, đường dẫn tuyệt đối, link tài liệu bắt đầu bằng http(s)://, máy có `claude` và skill.
 2. `POST /api/jobs {start:false}` → có `id`.
 3. Tải từng file tài liệu và logo (thân thô, `x-xslide`).
 4. `POST /api/jobs/:id/start` → chuyển sang `#/job/<id>`.

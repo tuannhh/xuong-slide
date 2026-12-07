@@ -16,6 +16,7 @@ import * as drive from '../drive.mjs';
 import * as tg from '../telegram.mjs';
 import * as autostart from '../autostart.mjs';
 import { checks as doctorChecks } from '../doctor.mjs';
+import { codexBin } from '../codex.mjs';
 import { fonts, themes, trySkillDir } from '../skill.mjs';
 import { claudeBin } from '../claude.mjs';
 import { saveStream } from '../upload.mjs';
@@ -85,7 +86,7 @@ function adoptLastLogo(id, spec) {
 
 function startJob(id) {
   const st = jobs.readStatus(id), spec = jobs.readSpec(id);
-  if (!hasSources(spec) && !src.listUploads(id).length) throw Object.assign(new Error('Chưa có tài liệu: thêm file, đường dẫn, link Google Drive hoặc dán nội dung.'), { code: 400 });
+  if (!hasSources(spec) && !src.listUploads(id).length) throw Object.assign(new Error('Chưa có tài liệu: thêm file, đường dẫn, link tài liệu hoặc dán nội dung.'), { code: 400 });
   if (!['draft', 'error', 'cancelled', 'done'].includes(st.state)) throw Object.assign(new Error('Việc này đang chờ hoặc đang chạy.'), { code: 409 });
   if (spec.driveUpload && !drive.status().connected) jobs.appendLog(id, '! Chưa kết nối Google Drive: bỏ qua bước lưu lên Drive.');
   runner.add(id);
@@ -113,7 +114,7 @@ const handler = async (req, res) => {
       const sk = trySkillDir();
       const settings = loadSettings();
       return send(res, 200, {
-        skill: !!sk, claude: !!claudeBin(), platform: process.platform, port: PORT, root: ROOT, steps: jobs.STEPS.map(({ id, label }) => ({ id, label })),
+        skill: !!sk, claude: !!claudeBin(), codex: !!codexBin(), platform: process.platform, port: PORT, root: ROOT, steps: jobs.STEPS.map(({ id, label }) => ({ id, label })),
         themes: sk ? themes() : [], fonts: sk ? fonts() : [],
         logoPositions: LOGO_POSITIONS, pages: { min: PAGES_MIN, max: PAGES_MAX },
         models: AI_MODELS, efforts: AI_EFFORTS, defaults: SPEC_DEFAULT(), settings,

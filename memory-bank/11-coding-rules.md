@@ -8,7 +8,9 @@
 4. **Không nới quyền của Claude.** Danh sách `--allowedTools` giữ hẹp (xem `08`). Không thêm `Bash(*)`, `PowerShell`, hoặc quyền ghi ngoài `project/`.
 5. **Không dùng thư viện npm** trừ khi bắt buộc và đã hỏi chủ dự án; dự án cố ý không có `dependencies`.
 6. **Không `innerHTML`** ở `web/app.js` và `web/ui/*.js`. Dùng `h()` + `textContent`.
+6a. **Tải tài liệu từ link chỉ đi qua `tools/links.mjs`** (chặn địa chỉ nội bộ, giới hạn kích thước/thời gian). Không `fetch` link người dùng ở nơi khác. HTML chỉ được đọc chữ bằng `extract.py`, không hiển thị/chạy.
 6b. **Giao diện theo MDS:** không khai báo lại `--mds-*` (kể cả `:root{--…}` song song), không hard-code hex; không `<select>`/`<button>` trần tự style — dùng `mountSelect`, `button()` của `web/ui/mds-ui.js`; không sửa tay `web/mds/**` (chạy `tools/web/sync-mds.mjs`). `tools/test/web-ui.test.mjs` canh các điều này.
+6c. **Codex (ảnh minh hoạ) chỉ đi qua `tools/codex.mjs`:** sandbox `read-only`, thư mục làm việc rỗng, prompt qua stdin; `jobs.json` của Claude là dữ liệu không tin cậy (qua `readJobs`). Kiểm thử luôn dùng `fake-codex.mjs`, không gọi codex thật.
 7. **Mọi đường dẫn ghép từ giá trị ngoài** phải qua `jobs.jobDir` (kiểm `ID_RE`), `safeName`, hoặc kiểm `path.relative` (xem `inside()` trong `server.mjs`).
 8. **Ghi JSON bằng `writeJsonAtomic`;** file chứa khoá/token dùng quyền `0o600` và nằm trong `CONF_DIR`.
 9. **Việc dài chạy ở tiến trình con có thể huỷ** (`killTree`); mọi bước trong `runJob` gọi `check()`.

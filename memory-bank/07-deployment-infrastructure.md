@@ -2,7 +2,7 @@
 
 ## Yêu cầu trên máy
 
-Chạy `node tools/deck.mjs doctor` (hoặc Thiết lập → Kiểm tra máy): Node ≥ 22 (script chụp trang của skill), skill `misa-html-deck`, Python của skill (pymupdf, python-pptx, Pillow), Chrome/Edge, bash (Git for Windows), `claude` đã đăng nhập, `node` trong PATH. Mỗi mục lỗi có dòng hướng dẫn sửa.
+Chạy `node tools/deck.mjs doctor` (hoặc Thiết lập → Kiểm tra máy): Node ≥ 22 (script chụp trang của skill), skill `misa-html-deck`, Python của skill (pymupdf, python-pptx, Pillow), Chrome/Edge, bash (Git for Windows), `claude` đã đăng nhập, `node` trong PATH; thêm mục **tuỳ chọn** `codex` (Codex CLI, để vẽ ảnh minh hoạ; thiếu thì doctor vẫn xanh, `optional: true`). Mỗi mục lỗi có dòng hướng dẫn sửa.
 
 ## Chạy
 
@@ -25,6 +25,7 @@ Cổng đã có Xưởng slide khác: bản chạy tay thoát êm (mã 0); bản
 | `XSLIDE_SKILL` | Thư mục skill `misa-html-deck` | tìm trong `~/.claude|.codex|.agents|.copilot/skills/` |
 | `XSLIDE_BASH` | bash để chạy `export_*.sh` | Git for Windows |
 | `XSLIDE_CLAUDE_BIN`, `XSLIDE_CLAUDE_MODEL` | Lệnh/model Claude | `which claude`; model theo thiết lập |
+| `XSLIDE_CODEX_BIN`, `XSLIDE_CODEX_MODEL`, `CODEX_HOME` | Lệnh Codex, model ghi đè (`-m`), thư mục dữ liệu Codex (nơi ảnh được lưu) | `which codex`; model/mức suy nghĩ theo `~/.codex/config.toml` của máy; `~/.codex` |
 | `CHROME` | Đường dẫn Chrome/Edge | tự dò |
 | `XSLIDE_TELEGRAM_BASE` | Địa chỉ Bot API (dùng khi thử với máy chủ giả) | `https://api.telegram.org` |
 

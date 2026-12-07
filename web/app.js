@@ -62,7 +62,7 @@ function renderFiles() {
     h('button', { type: 'button', class: 'icon-btn', title: 'Bỏ file này', 'aria-label': `Bỏ ${f.name}`, onclick: () => { F.files = F.files.filter((x) => x !== f); renderFiles(); refresh(); } }, icon('x', 16))));
 }
 function addFiles(list) {
-  const ok = /\.(pdf|docx?|pptx|xlsx|csv|txt|md|markdown|jpe?g|png|webp|gif|bmp)$/i;
+  const ok = /\.(pdf|docx?|pptx|xlsx|csv|txt|md|markdown|html?|jpe?g|png|webp|gif|bmp)$/i;
   for (const f of list) {
     if (!ok.test(f.name)) { toast(`Chưa nhận loại file: ${f.name}`, true); continue; }
     if (f.size > 300 * 1024 * 1024) { toast(`File quá 300 MB: ${f.name}`, true); continue; }
@@ -127,11 +127,11 @@ function applyForm(f) {
   const pm = d.pages?.mode ?? 'auto';
   $$('input[name=pm]').forEach((r) => { r.checked = r.value === pm; });
   $('#pcount').value = d.pages?.count ?? 20;
-  F.theme = d.theme || 'auto'; F.pos = d.logo?.pos || 'top-right';
+  F.theme = d.theme || 'auto'; F.pos = d.logo?.pos || 'top-right'; $('#logoOn').checked = d.logo?.use !== false;
   $('#fHead').value = d.fonts?.head ?? ''; $('#fBody').value = d.fonts?.body ?? '';
   $('#upper').checked = !!d.titleUpper; $('#progress').checked = d.showProgress !== false; $('#pageNo').checked = d.showPageNumber !== false;
   $('#accentOn').checked = !!d.accent; if (d.accent) $('#accent').value = d.accent;
-  $('#web').checked = d.web !== false; $('#oPdf').checked = d.outputs?.pdf !== false; $('#oPptx').checked = d.outputs?.pptx !== false;
+  $('#web').checked = d.web !== false; $('#illusOn').checked = !!d.illustrations?.use && !!meta.codex; $('#illusMax').value = d.illustrations?.max ?? 4; $('#oPdf').checked = d.outputs?.pdf !== false; $('#oPptx').checked = d.outputs?.pptx !== false;
   $('#oDrive').checked = f.driveUpload ?? meta.settings.driveUpload;
   $('#aiModel').value = d.ai?.model ?? ''; $('#aiEffort').value = d.ai?.effort ?? '';
   if (meta.lastLogo) setLogo(null, meta.lastLogo);
@@ -144,13 +144,14 @@ function collect() {
   const model = $('#aiModel').value, effort = $('#aiEffort').value;
   return {
     title: $('#title').value.trim(),
-    sources: { paste: $('#paste').value, localPaths: lines($('#paths').value), driveLinks: lines($('#drives').value), uploads: [] },
-    logo: { file: F.logoFile ? F.logoFile.name : F.logoSaved, pos: F.pos },
+    sources: { paste: $('#paste').value, localPaths: lines($('#paths').value), links: lines($('#links').value), uploads: [] },
+    logo: { file: F.logoFile ? F.logoFile.name : F.logoSaved, pos: F.pos, use: $('#logoOn').checked },
     pages: { mode: pm(), count: Math.round(+$('#pcount').value) || 20 },
     fonts: { head: $('#fHead').value, body: $('#fBody').value },
     titleUpper: $('#upper').checked, showProgress: $('#progress').checked, showPageNumber: $('#pageNo').checked,
     theme: F.theme, accent: $('#accentOn').checked ? $('#accent').value : '',
     web: $('#web').checked, notes: $('#notes').value.trim(),
+    illustrations: { use: $('#illusOn').checked, max: Math.round(+$('#illusMax').value) || 4 },
     outputs: { html: true, pdf: $('#oPdf').checked, pptx: $('#oPptx').checked },
     driveUpload: $('#oDrive').checked,
     ai: model || effort ? { model: model || meta.settings.ai.model, effort: effort || meta.settings.ai.effort } : null,
@@ -158,11 +159,12 @@ function collect() {
 }
 // Trả về danh sách lỗi {msg, focus}: focus là bộ chọn của control cần đưa con trỏ tới (MDS: tự focus vào trường lỗi đầu tiên)
 function problems(s) {
-  const out = [], srcField = { upload: '#drop', path: '#paths', paste: '#paste', drive: '#drives' }[F.tab];
-  if (!F.files.length && !s.sources.paste.trim() && !s.sources.localPaths.length && !s.sources.driveLinks.length) out.push({ msg: 'Chưa có tài liệu gốc: tải file lên, nhập đường dẫn, dán nội dung hoặc nhập link Google Drive.', focus: srcField });
+  const out = [], srcField = { upload: '#drop', path: '#paths', paste: '#paste', link: '#links' }[F.tab];
+  if (!F.files.length && !s.sources.paste.trim() && !s.sources.localPaths.length && !s.sources.links.length) out.push({ msg: 'Chưa có tài liệu gốc: tải file lên, nhập đường dẫn, dán nội dung hoặc nhập link tài liệu.', focus: srcField });
   if (s.pages.mode === 'count' && !(s.pages.count >= meta.pages.min && s.pages.count <= meta.pages.max)) out.push({ msg: `Số trang phải từ ${meta.pages.min} đến ${meta.pages.max}.`, focus: '#pcount' });
   for (const p of s.sources.localPaths) if (!/^([a-zA-Z]:[\\/]|\\\\|\/|~[\\/])/.test(p)) out.push({ msg: `Đường dẫn cần đầy đủ (ví dụ D:\\Tai-lieu\\bai.docx): ${p}`, focus: '#paths' });
-  for (const l of s.sources.driveLinks) if (!/^https?:\/\/(drive|docs)\.google\.com\//.test(l)) out.push({ msg: `Link Google Drive không đúng dạng: ${l}`, focus: '#drives' });
+  for (const l of s.sources.links) if (!/^https?:\/\/[^\s/@]+\.[^\s/@]+/i.test(l)) out.push({ msg: `Link tài liệu không đúng dạng (cần bắt đầu bằng http:// hoặc https://): ${l}`, focus: '#links' });
+  if (s.illustrations.use && !(s.illustrations.max >= 1 && s.illustrations.max <= 8)) out.push({ msg: 'Số ảnh minh hoạ tối đa phải từ 1 đến 8.', focus: '#illusMax' });
   if (!meta.claude) out.push({ msg: 'Máy chưa có lệnh claude (Claude Code). Xem trang Kết nối và cài đặt → Kiểm tra máy.' });
   if (!meta.skill) out.push({ msg: 'Máy chưa có skill misa-html-deck. Xem trang Kết nối và cài đặt → Kiểm tra máy.' });
   return out;
@@ -179,7 +181,12 @@ function refresh() {
   $('#miniPr i').style.background = accent; lg.style.background = F.logoUrl ? 'none' : accent;
   lg.className = `lg${F.logoUrl ? ' img' : ''}`;
   lg.replaceChildren(F.logoUrl ? h('img', { src: F.logoUrl, alt: '' }) : 'LOGO');
-  lg.style.display = '';
+  lg.style.display = s.logo.use ? '' : 'none';
+  // ảnh minh hoạ bằng Codex: cần máy có lệnh codex; chưa có thì khoá công tắc và nói rõ cách cài
+  $('#illusOn').disabled = !meta.codex;
+  if (!meta.codex) $('#illusNote').textContent = 'Máy này chưa có Codex CLI (không bắt buộc). Cài bằng "npm i -g @openai/codex" rồi chạy "codex login" một lần để dùng hạn mức tạo ảnh của Codex.';
+  $('#illusBox').hidden = !s.illustrations.use;
+  const lbox = $('#logoBox'); lbox.classList.toggle('off', !s.logo.use); lbox.inert = !s.logo.use;
   Object.assign(lg.style, { top: '', bottom: '', left: '', right: '', transform: '' });
   const [v, hz] = s.logo.pos.split('-');
   lg.style[v === 'top' ? 'top' : 'bottom'] = '6px';
@@ -188,20 +195,21 @@ function refresh() {
   $('#miniNo').style.display = s.showPageNumber ? '' : 'none';
   $('#miniNo').textContent = s.pages.mode === 'count' ? `07 / ${s.pages.count}` : '07 / …';
   // tóm tắt
-  const nSrc = F.files.length + (s.sources.paste.trim() ? 1 : 0) + s.sources.localPaths.length + s.sources.driveLinks.length;
+  const nSrc = F.files.length + (s.sources.paste.trim() ? 1 : 0) + s.sources.localPaths.length + s.sources.links.length;
   const rows = [['Tài liệu', nSrc ? `${nSrc} nguồn` : 'chưa có'], ['Số trang', s.pages.mode === 'keep' ? 'giữ nguyên bản gốc' : s.pages.mode === 'count' ? `${s.pages.count} trang` : 'Claude tự quyết'],
-    ['Theme', s.theme === 'auto' ? 'Claude chọn' : (th?.label ?? s.theme).split(' — ')[0]], ['Logo', F.logoUrl ? POS_LABEL[s.logo.pos] : 'không dùng'],
+    ['Theme', s.theme === 'auto' ? 'Claude chọn' : (th?.label ?? s.theme).split(' — ')[0]], ['Logo', s.logo.use && F.logoUrl ? POS_LABEL[s.logo.pos] : 'không dùng'],
     ['Tiêu đề viết hoa', s.titleUpper ? 'có' : 'không'], ['Tiến trình · số trang', `${s.showProgress ? 'có' : 'không'} · ${s.showPageNumber ? 'có' : 'không'}`],
+    ['Ảnh minh hoạ', s.illustrations.use ? `Codex vẽ, tối đa ${s.illustrations.max}` : 'không'],
     ['Xuất', ['HTML', s.outputs.pdf && 'PDF', s.outputs.pptx && 'PPTX'].filter(Boolean).join(', ')]];
   $('#sum').replaceChildren(...rows.map(([a, b]) => h('li', {}, h('span', { text: a }), h('span', { text: b }))));
   // huy hiệu tab
   const set = (id, n) => { $(id).textContent = n ? String(n) : ''; };
-  set('#bUpload', F.files.length); set('#bPath', s.sources.localPaths.length); set('#bPaste', s.sources.paste.trim() ? 1 : 0); set('#bDrive', s.sources.driveLinks.length);
+  set('#bUpload', F.files.length); set('#bPath', s.sources.localPaths.length); set('#bPaste', s.sources.paste.trim() ? 1 : 0); set('#bLink', s.sources.links.length);
   $('#pasteCount').textContent = s.sources.paste ? `${s.sources.paste.length.toLocaleString('vi-VN')} ký tự` : '';
 }
-const formDirty = () => { const s = collect(); return !!(F.files.length || s.sources.paste.trim() || s.sources.localPaths.length || s.sources.driveLinks.length || s.title || s.notes); };
+const formDirty = () => { const s = collect(); return !!(F.files.length || s.sources.paste.trim() || s.sources.localPaths.length || s.sources.links.length || s.title || s.notes); };
 function clearForm() {
-  F.files = []; renderFiles(); for (const id of ['#paste', '#paths', '#drives', '#title', '#notes']) $(id).value = '';
+  F.files = []; renderFiles(); for (const id of ['#paste', '#paths', '#links', '#title', '#notes']) $(id).value = '';
   refresh();
 }
 
@@ -323,10 +331,10 @@ function renderJob(j) {
     j.state === 'done' ? alertBox('success', `Xong lúc ${fmtTime(j.finishedAt)}${j.slides ? ` · ${j.slides} trang` : ''}${j.theme ? ` · theme ${j.theme}` : ''}.`) : null,
     !running && j.state !== 'done' && j.state !== 'error' ? h('p', { class: 'mute', style: 'margin:0', text: j.state === 'draft' ? 'Bản nháp chưa chạy. Bấm “Bắt đầu” để xếp hàng.' : 'Việc đã dừng.' }) : null);
   const info = h('section', { class: 'card' }, h('div', { class: 'card-h' }, h('h2', { text: 'Thiết lập của việc này' })), h('dl', { class: 'kv' },
-    ...[['Nguồn', `${(j.uploads ?? []).length ? `${j.uploads.length} file tải lên` : ''}${(s.sources?.localPaths ?? []).length ? ` · ${s.sources.localPaths.length} đường dẫn` : ''}${(s.sources?.driveLinks ?? []).length ? ` · ${s.sources.driveLinks.length} link Drive` : ''}${s.sources?.paste ? ' · nội dung dán' : ''}`.replace(/^ · /, '') || '—'],
+    ...[['Nguồn', `${(j.uploads ?? []).length ? `${j.uploads.length} file tải lên` : ''}${(s.sources?.localPaths ?? []).length ? ` · ${s.sources.localPaths.length} đường dẫn` : ''}${((s.sources?.links ?? s.sources?.driveLinks) ?? []).length ? ` · ${(s.sources.links ?? s.sources.driveLinks).length} link tài liệu` : ''}${s.sources?.paste ? ' · nội dung dán' : ''}`.replace(/^ · /, '') || '—'],
       ['Số trang', s.pages?.mode === 'count' ? `${s.pages.count} trang` : s.pages?.mode === 'keep' ? 'giữ nguyên bản gốc' : 'Claude tự quyết'], ['Theme', s.theme === 'auto' ? 'Claude chọn' : s.theme],
-      ['Font', s.fonts?.head || s.fonts?.body ? `${s.fonts.head || 'theo theme'} / ${s.fonts.body || 'theo theme'}` : 'theo theme'], ['Logo', s.logo?.file ? `${s.logo.file} (${POS_LABEL[s.logo.pos]})` : 'không dùng'],
-      ['Tiêu đề viết hoa', s.titleUpper ? 'có' : 'không'], ['Tiến trình · số trang', `${s.showProgress ? 'có' : 'không'} · ${s.showPageNumber ? 'có' : 'không'}`], ['Thư mục kết quả', o.dir || '—']]
+      ['Font', s.fonts?.head || s.fonts?.body ? `${s.fonts.head || 'theo theme'} / ${s.fonts.body || 'theo theme'}` : 'theo theme'], ['Logo', s.logo?.file && s.logo.use !== false ? `${s.logo.file} (${POS_LABEL[s.logo.pos]})` : s.logo?.file ? 'đã tắt (không dùng trong bài)' : 'không dùng'],
+      ['Tiêu đề viết hoa', s.titleUpper ? 'có' : 'không'], ['Tiến trình · số trang', `${s.showProgress ? 'có' : 'không'} · ${s.showPageNumber ? 'có' : 'không'}`], ['Ảnh minh hoạ', s.illustrations?.use ? `Codex vẽ, tối đa ${s.illustrations.max}` : 'không'], ['Thư mục kết quả', o.dir || '—']]
       .flatMap(([a, b]) => [h('dt', { text: a }), h('dd', { text: b })])));
   const parts = [status];
   if (j.state === 'done' || (j.stepIndex ?? 0) >= 3) parts.push(h('section', { class: 'card' }, h('div', { class: 'card-h' }, h('h2', { text: 'Ảnh xem nhanh các trang' })), h('img', { class: 'sheet', src: `/api/jobs/${j.id}/sheet?t=${j.finishedAt ?? j.progress}`, alt: 'Ảnh lưới các trang', onerror: (e) => { e.target.closest('.card').remove(); } })));
@@ -346,7 +354,7 @@ async function loadSettings() {
 }
 async function loadDoctor() {
   const box = $('#doctor'); box.replaceChildren(h('span', { class: 'mute', text: 'Đang kiểm tra…' }));
-  try { const c = await api('GET', '/api/doctor'); box.replaceChildren(...c.map((x) => h('div', { class: 'chk' }, x.ok ? (() => { const s = icon('circle-check', 16); s.style.color = 'var(--mds-success)'; return s; })() : (() => { const s = icon('circle-x', 16); s.style.color = 'var(--mds-danger)'; return s; })(), h('div', {}, h('b', { text: x.label }), h('div', { class: 'small mute', text: x.detail }), x.ok ? null : h('div', { class: 'small bad-text', text: `→ ${x.fix}` }))))); } catch (e) { box.textContent = e.message; }
+  try { const c = await api('GET', '/api/doctor'); box.replaceChildren(...c.map((x) => h('div', { class: 'chk' }, x.ok ? (() => { const s = icon('circle-check', 16); s.style.color = 'var(--mds-success)'; return s; })() : x.optional ? (() => { const s = icon('info-circle', 16); s.style.color = 'var(--mds-text-secondary)'; return s; })() : (() => { const s = icon('circle-x', 16); s.style.color = 'var(--mds-danger)'; return s; })(), h('div', {}, h('b', { text: x.label }), h('div', { class: 'small mute', text: x.detail }), x.ok ? null : h('div', { class: x.optional ? 'small mute' : 'small bad-text', text: `→ ${x.fix}` }))))); } catch (e) { box.textContent = e.message; }
 }
 async function loadAutostart() {
   try {
@@ -380,7 +388,7 @@ async function refreshTelegram(force) {
     const sw = (key, title, note) => swRow(title, note, h('input', { type: 'checkbox', role: 'switch', checked: t.notify[key], onchange: (e) => call('PUT', { notify: { [key]: e.target.checked } })() }));
     box.replaceChildren(h('p', { style: 'margin:0' }, h('span', { class: 'dot on' }), ' Đã liên kết với ', h('b', { text: t.chatName }), ` qua @${t.bot}`), t.error ? h('p', { class: 'field-err', text: t.error }) : null,
       h('div', { class: 'sw-list' }, sw('done', 'Báo khi slide xong', 'Gửi PDF và PPTX về điện thoại.'), sw('error', 'Báo khi lỗi', 'Kèm nguyên nhân.'), sw('boot', 'Báo khi máy khởi động', 'Biết xưởng đã sẵn sàng sau khi bật máy.')),
-      h('p', { class: 'hint', text: 'Gửi file Word/PDF/PowerPoint, link Google Drive hoặc đoạn nội dung dài cho bot để tạo slide. Lệnh: /giup /trangthai /danhsach /lay /huy.' }),
+      h('p', { class: 'hint', text: 'Gửi file Word/PDF/PowerPoint/HTML, link tài liệu hoặc đoạn nội dung dài cho bot để tạo slide. Lệnh: /giup /trangthai /danhsach /lay /huy.' }),
       h('div', { class: 'btns end' }, button('Gửi tin thử', { onClick: async () => { try { await api('POST', '/api/telegram/test'); toast('Đã gửi tin thử.'); } catch (e) { toast(e.message, true); } } }),
         button('Huỷ liên kết', { onClick: async () => { await api('POST', '/api/telegram/unlink'); reload(); } }),
         button('Gỡ bot', { variant: 'ghost', cls: 'danger-text', onClick: async () => { if (await confirmDialog({ title: 'Gỡ bot khỏi máy này?', message: 'Mã bot và liên kết sẽ bị xoá khỏi máy.', confirmText: 'Gỡ bot', danger: true })) call('DELETE')(); } })));
@@ -395,19 +403,20 @@ async function loadDrive() {
     box.replaceChildren(h('ol', { class: 'steps-list' }, h('li', { text: 'Vào console.cloud.google.com, tạo dự án, bật Google Drive API.' }), h('li', { text: 'Màn hình đồng ý OAuth: loại External, thêm chính bạn vào danh sách người dùng thử.' }), h('li', { text: 'Thông tin xác thực → Tạo OAuth client ID, loại "Desktop app", tải file JSON.' }), h('li', { text: 'Dán nội dung file JSON vào ô dưới.' })), ta,
       h('div', { class: 'btns end' }, button('Lưu OAuth client', { variant: 'primary', onClick: async () => { try { await api('PUT', '/api/drive/client', { json: ta.value }); toast('Đã lưu OAuth client.'); loadDrive(); } catch (e) { toast(e.message, true); } } })));
   } else if (!d.connected) {
-    box.replaceChildren(h('p', { style: 'margin:0 0 8px', text: 'Đã có OAuth client. Bấm kết nối rồi đăng nhập tài khoản Google.' }), h('label', { class: 'mds-check' }, sw, h('i'), h('span', { text: 'Cho phép đọc file trên Drive (để lấy tài liệu gốc từ link Google Drive)' })),
+    box.replaceChildren(h('p', { style: 'margin:0 0 8px', text: 'Đã có OAuth client. Bấm kết nối rồi đăng nhập tài khoản Google.' }), h('label', { class: 'mds-check' }, sw, h('i'), h('span', { text: 'Cho phép đọc file trên Drive (để lấy tài liệu gốc từ link Google Docs/Drive)' })),
       h('div', { class: 'btns end' }, button('Gỡ OAuth client', { variant: 'ghost', cls: 'danger-text', onClick: async () => { await api('DELETE', '/api/drive/client'); loadDrive(); } }), button('Kết nối Google Drive', { variant: 'primary', onClick: connect })));
   } else {
     box.replaceChildren(h('p', { style: 'margin:0' }, h('span', { class: 'dot on' }), ' Đã kết nối', d.account ? ` với ${d.account}` : '', `. Kết quả lưu vào thư mục "${d.root}" trên Drive của bạn.`),
-      h('p', { class: 'hint', text: d.canRead ? 'Đọc được tài liệu từ link Google Drive.' : 'Chưa có quyền đọc file trên Drive: bấm "Cấp quyền đọc" nếu muốn lấy tài liệu gốc từ link.' }),
+      h('p', { class: 'hint', text: d.canRead ? 'Đọc được tài liệu từ link Google Docs/Drive.' : 'Chưa có quyền đọc file trên Drive: bấm "Cấp quyền đọc" nếu muốn lấy tài liệu gốc từ link.' }),
       h('div', { class: 'btns end' }, d.canRead ? null : button('Cấp quyền đọc', { onClick: async () => { sw.checked = true; await connect(); } }), button('Ngắt kết nối', { onClick: async () => { await api('POST', '/api/drive/disconnect'); loadDrive(); } })));
   }
   const q = new URLSearchParams((location.hash.split('?')[1] ?? ''));
   if (q.get('drive') === 'ok') { toast('Đã kết nối Google Drive.'); history.replaceState(null, '', '#/settings'); }
   if (q.get('drive_err')) { toast(q.get('drive_err'), true); history.replaceState(null, '', '#/settings'); }
   $('#driveSw').textContent = d.connected ? `Vào thư mục "${d.root}" trên Drive.` : 'Cần kết nối Google Drive ở trang Kết nối và cài đặt.';
-  $('#driveHint').textContent = d.canRead ? 'Đã kết nối Drive: đọc được cả file riêng tư của bạn.' : 'Link phải ở chế độ "Bất kỳ ai có đường liên kết" hoặc bạn kết nối Drive (có quyền đọc) ở trang Kết nối và cài đặt.';
+  setLinkHint(d);
 }
+const setLinkHint = (d) => { $('#linkHint').textContent = d?.canRead ? 'Link Google: đã kết nối Drive nên đọc được cả file riêng tư của bạn.' : 'Link Google phải ở chế độ "Bất kỳ ai có đường liên kết", hoặc bạn kết nối Drive (có quyền đọc) ở trang Kết nối và cài đặt.'; };
 
 function bindSettings() {
   $('#sSave').addEventListener('click', async (e) => {
@@ -486,6 +495,7 @@ async function init() {
   });
   $('#newFromList').addEventListener('click', () => { location.hash = '#/new'; });
   applyForm(meta.form ?? {});
+  setLinkHint(null); api('GET', '/api/drive').then(setLinkHint).catch(() => {});
   topState(); setInterval(topState, 20000);
   route();
 }
