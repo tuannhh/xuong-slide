@@ -71,7 +71,24 @@ async function readLimited(res, signal) {
   return Buffer.concat(chunks);
 }
 
-/** Tải một địa chỉ web công khai về `dir`; trả đường dẫn file đã lưu. */
+const ENTITY = { lt: '<', gt: '>', quot: '"', apos: "'", amp: '&' };
+const unescapeHtml = (t) => t.replace(/&(#x[0-9a-f]+|#\d+|lt|gt|quot|apos|amp);/gi, (m, e) => (e[0] === '#' ? String.fromCodePoint(e[1].toLowerCase() === 'x' ? parseInt(e.slice(2), 16) : +e.slice(1)) : ENTITY[e.toLowerCase()]));
+
+/**
+ * Google Sites ("Nhúng" → "Mã nhúng") không đặt nội dung trong trang mà trong thuộc tính data-code="…" của khung nhúng (HTML đã mã hoá thực thể),
+ * nên đọc trang chỉ ra tiêu đề. Lấy các data-code là một tài liệu HTML hoàn chỉnh và lưu thành file riêng (chỉ đọc chữ, không bao giờ chạy).
+ */
+export function embeddedDocs(html) {
+  const out = [];
+  for (const m of html.matchAll(/\bdata-code="([^"]{2000,})"/g)) {
+    const doc = unescapeHtml(m[1]);
+    if (/^\s*<(!doctype html|html)\b/i.test(doc)) out.push(doc);
+    if (out.length >= 3) break;
+  }
+  return out;
+}
+
+/** Tải một địa chỉ web công khai về `dir`; trả danh sách đường dẫn file đã lưu (trang + các tài liệu HTML nhúng nếu có). */
 async function fetchWeb(link, dir, { signal }) {
   let url = new URL(String(link).trim());
   const sig = signal ? AbortSignal.any([signal, AbortSignal.timeout(TIMEOUT_MS)]) : AbortSignal.timeout(TIMEOUT_MS);
@@ -98,7 +115,9 @@ async function fetchWeb(link, dir, { signal }) {
   fs.mkdirSync(dir, { recursive: true });
   const dest = path.join(dir, pickName(url, res, ext));
   fs.writeFileSync(dest, body);
-  return dest;
+  const paths = [dest];
+  if (ext === '.html' || ext === '.htm') embeddedDocs(body.toString('utf8')).forEach((doc, i) => { const p = dest.replace(/.html?$/i, `-nhung-${i + 1}.html`); fs.writeFileSync(p, doc); paths.push(p); });
+  return paths;
 }
 
 /**
@@ -108,5 +127,5 @@ async function fetchWeb(link, dir, { signal }) {
 export async function fetchLink(link, dir, { log = () => {}, signal } = {}) {
   if (isDriveLink(link)) return { paths: await drive.fetchMaterial(link, path.join(dir, 'drive'), { log, signal }), web: false };
   if (!isUrl(link)) throw new LinkError(`Link không hợp lệ: ${link}`);
-  return { paths: [await fetchWeb(link, path.join(dir, 'web'), { signal })], web: true };
+  return { paths: await fetchWeb(link, path.join(dir, 'web'), { signal }), web: true };
 }

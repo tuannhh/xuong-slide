@@ -152,3 +152,14 @@ test('trang gần như không có chữ: ghi cảnh báo cho người dùng (c�
     assert.ok(logs.some((l) => /JavaScript|đăng nhập/.test(l) && /ký tự/.test(l)), logs.join('\n'));
   } finally { srv.close(); allow(false); }
 });
+
+test('Google Sites: lấy tài liệu HTML nhúng trong data-code (thực thể HTML), bỏ qua data-code nhỏ/không phải HTML', async () => {
+  const { embeddedDocs } = await import('../links.mjs');
+  const esc = (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const inner = `<!DOCTYPE html><html lang="vi"><head><title>Đề án</title></head><body><section class="slide"><h1>Ý "chính" &amp; số 5 &#272;</h1><p>${'Nội dung dài. '.repeat(200)}</p></section></body></html>`;
+  const page = `<div data-code="${esc(inner)}"></div><div data-code="${esc('<b>ngắn</b>')}"></div><div data-code="${esc(`<script>${'x'.repeat(2500)}</script>`)}"></div>`;
+  const docs = embeddedDocs(page);
+  assert.equal(docs.length, 1, 'chỉ nhận tài liệu HTML hoàn chỉnh đủ lớn');
+  assert.equal(docs[0], inner, 'giải mã đúng MỘT lớp thực thể (như trình duyệt): &amp;amp; về &amp;, &amp;#272; về &#272;');
+  assert.deepEqual(embeddedDocs('<p>không có khung nhúng</p>'), []);
+});

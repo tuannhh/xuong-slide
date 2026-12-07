@@ -70,6 +70,10 @@ Kế thừa từ Xưởng phim: không bọc nhóm nút bằng `<label>`; chỉ 
 - **`links.mjs` import `options.mjs`** (không ngược lại) để tránh vòng import; `isUrl` nằm ở `options.mjs`.
 - **Thư mục tải cũ:** link Drive trước đây lưu ở `input/drive/`, nay ở `input/links/drive/` (bộ nhớ đệm `.drive-cache.json` đi theo).
 
+## 18. Google Sites: nội dung nằm trong `data-code`, không có trong trang
+
+Link `sites.google.com/view/…` (trang dùng "Nhúng → Mã nhúng", ví dụ `/full-page-embed`) tải về chỉ có tiêu đề (~300 ký tự): nội dung thật là một tài liệu HTML hoàn chỉnh nằm trong thuộc tính `data-code="…"` của khung nhúng, đã mã hoá thực thể HTML (`&lt;section…`). `links.mjs` `embeddedDocs()` giải mã **một lớp** thực thể (như trình duyệt) và lưu mỗi tài liệu thành `<tên>-nhung-N.html` (tối đa 3, chỉ nhận khi bắt đầu bằng `<!doctype html`/`<html` và ≥ 2000 ký tự); `extract.py` chỉ đọc chữ, không chạy. Cảnh báo "chỉ đọc được N ký tự" tính **tổng mọi file của cùng một link**, nên không báo nhầm trang bọc. Khung nhúng chạy trong iframe khác nguồn nên không đọc được bằng JS trên trang; phải lấy từ mã nguồn trang.
+
 ## 17. Ảnh minh hoạ bằng Codex
 
 - **Chạy `codex exec` ở chế độ `read-only` vẫn tạo được ảnh** (công cụ `image_gen` ghi ngoài sandbox), nên không cần `workspace-write`. Ảnh không nằm trong thư mục làm việc mà ở `~/.codex/generated_images/<thread_id>/exec-<uuid>.png`; chỉ biết `thread_id` qua sự kiện `thread.started` của `--json`.

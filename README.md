@@ -56,7 +56,7 @@ Tạo OAuth client kiểu **Desktop app** ở Google Cloud, dán JSON ở Thiế
 npm test
 ```
 
-67 kiểm thử: làm sạch thiết lập, CSS 6 vị trí logo, prompt, kho việc, CLI, đọc tài liệu, và tích hợp máy chủ thật với claude giả + Bot API Telegram giả (không tốn token, không chạm dữ liệu thật).
+68 kiểm thử: làm sạch thiết lập, CSS 6 vị trí logo, prompt, kho việc, CLI, đọc tài liệu, và tích hợp máy chủ thật với claude giả + Bot API Telegram giả (không tốn token, không chạm dữ liệu thật).
 
 ## Lưu ý
 

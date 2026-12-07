@@ -66,7 +66,7 @@ export async function prepare(id, spec, { signal, log }) {
     if (!fs.existsSync(abs)) { log(`! Không thấy trên máy: ${p}`); continue; }
     inputs.push(abs);
   }
-  const webFiles = new Map(); // tên file → link, để cảnh báo trang web gần như không có chữ
+  const webFiles = new Map(); // tên file → link, để cảnh báo link web gần như không có chữ (tính chung cả trang lẫn tài liệu HTML nhúng của link đó)
   for (const link of linksOf(spec)) {
     log(`Tải tài liệu từ link: ${link}`);
     try {
@@ -88,7 +88,9 @@ export async function prepare(id, spec, { signal, log }) {
   const index = await extract(out, inputs, { signal, log });
   const errors = index.files.filter((f) => f.error);
   for (const f of errors) log(`! ${f.name}: ${f.error}`);
-  for (const f of index.files) if (!f.error && webFiles.has(f.name) && f.chars < 300) log(`! Trang ${webFiles.get(f.name)} chỉ đọc được ${f.chars} ký tự: có thể trang cần đăng nhập hoặc nội dung nạp bằng JavaScript. Nên xuất tài liệu ra PDF/PPTX/HTML rồi đính kèm file, hoặc dán nội dung.`);
+  const webChars = new Map();
+  for (const f of index.files) if (!f.error && webFiles.has(f.name)) webChars.set(webFiles.get(f.name), (webChars.get(webFiles.get(f.name)) ?? 0) + f.chars);
+  for (const [link, chars] of webChars) if (chars < 300) log(`! Trang ${link} chỉ đọc được ${chars} ký tự: có thể trang cần đăng nhập hoặc nội dung nạp bằng JavaScript. Nên xuất tài liệu ra PDF/PPTX/HTML rồi đính kèm file, hoặc dán nội dung.`);
   const usable = index.files.filter((f) => !f.error && (f.chars > 0 || f.type === 'image'));
   if (!usable.length) throw new Error(`Không đọc được nội dung nào từ tài liệu đã đưa vào${errors.length ? `: ${errors.map((f) => `${f.name} (${f.error})`).join('; ')}` : ''}.`);
   log(`Đã đọc ${usable.length} tài liệu, ${index.chars.toLocaleString('vi-VN')} ký tự${index.images.length ? `, ${index.images.length} ảnh` : ''}${index.pagesHint ? `, bản gốc ${index.pagesHint} trang` : ''}.`);
