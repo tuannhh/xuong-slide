@@ -12,7 +12,8 @@
 | CSRF từ trang lạ | Mọi lệnh ghi cần header tuỳ biến `x-xslide: 1` (trình duyệt không gửi được cross-origin khi không có CORS) + `Origin` cùng host | `server.mjs` |
 | Đường dẫn tuỳ ý | Mã việc qua `ID_RE`; tên file qua `safeName`; tải file lấy đường dẫn từ `status.outputs` và kiểm nằm trong `outputs.dir`; phục vụ tĩnh bằng danh sách trắng | `jobs.mjs`, `options.mjs`, `server.mjs` |
 | File tải lên | Chỉ đuôi tài liệu/ảnh (`SRC_EXT`), logo chỉ png/jpg/webp, **không nhận SVG/HTML**; ghi `.part` rồi đổi tên; giới hạn 300 MB / 10 MB | `sources.mjs`, `upload.mjs` |
-| XSS trong giao diện | Chỉ `textContent`, không `innerHTML` | `web/app.js` |
+| XSS trong giao diện | Chỉ `textContent`, không `innerHTML` | `web/app.js`, `web/ui/*.js` |
+| Phục vụ tệp tĩnh | Danh sách trắng; `web/mds`, `web/ui` chỉ `.css/.js/.woff2`, không có `LICENSE`/thư mục | `server.mjs` (`STATIC`) |
 | Claude bị tiêm chỉ thị từ tài liệu | `claude -p` với `--permission-mode acceptEdits` + `--allowedTools` hẹp: Read/Write/Edit/Glob/Grep và **đúng một** lệnh Bash `node check.mjs`; `WebSearch/WebFetch` chỉ khi bật "tra web". Chạy trong thư mục dự án của việc. Lệnh ngoài danh sách bị chặn và được ghi nhật ký ("Bị chặn … lệnh") | `claude.mjs` |
 | Claude phá khoá người dùng đã chọn | Ứng dụng đặt lại `deck.json` và khối CSS sau mỗi lượt Claude; build/xuất do ứng dụng chạy | `pipeline.mjs` |
 | Lộ bí mật | `google.json`, `telegram.json`, `settings.json` ghi quyền 0600 trong `~/.config/xuong-slide/`, ngoài repo, `.gitignore` chặn `data/`, `.env`, `*.log`; token Drive không bao giờ trả về trình duyệt | `config.mjs`, `drive.mjs` |

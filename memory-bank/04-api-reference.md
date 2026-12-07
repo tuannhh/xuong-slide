@@ -6,7 +6,7 @@
 
 | Phương thức + đường dẫn | Việc | Ghi chú |
 |---|---|---|
-| `GET /`, `/app.js`, `/style.css`, `/favicon.svg` | Giao diện | Danh sách trắng (`STATIC`), không phục vụ file tuỳ ý |
+| `GET /`, `/app.js`, `/style.css`, `/favicon.svg`, `/mds/**`, `/ui/**` | Giao diện | Danh sách trắng (`STATIC`, dựng lúc khởi động; `/mds` và `/ui` chỉ nhận `.css/.js/.woff2`), không phục vụ file tuỳ ý |
 | `GET /api/meta` | Theme, font, vị trí logo, giới hạn số trang, model, mặc định, thiết lập, form lần trước, `steps` | Form dựng từ đây |
 | `GET /api/doctor` | Kết quả `doctor.checks()` | |
 | `GET/PUT /api/settings` | Đọc/lưu `outputDir`, `ai`, `driveUpload`, `keepJobs` | `outputDir` phải tuyệt đối và ghi được |

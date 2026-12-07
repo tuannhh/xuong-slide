@@ -24,6 +24,18 @@ import { createRunner, isAlive } from '../queue.mjs';
 const WEB = path.join(ROOT, 'web');
 const LAST_LOGO = path.join(DATA_DIR, 'last-logo');   // logo dùng gần nhất: form tự điền lại, bản nháp từ Telegram dùng lại
 const STATIC = { '/': ['index.html', 'text/html; charset=utf-8'], '/index.html': ['index.html', 'text/html; charset=utf-8'], '/app.js': ['app.js', 'text/javascript; charset=utf-8'], '/style.css': ['style.css', 'text/css; charset=utf-8'], '/favicon.svg': ['favicon.svg', 'image/svg+xml'] };
+// Tài sản giao diện MDS: web/mds (token, theme, font, icon — sinh bởi tools/web/sync-mds.mjs) và web/ui (control JS viết tay).
+// Chỉ phục vụ đúng các tệp có thật trong hai thư mục này lúc khởi động, đuôi nằm trong danh sách dưới đây (không ghép đường dẫn từ yêu cầu).
+const MDS_MIME = { '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.woff2': 'font/woff2' };
+const addStaticDir = (dir) => {
+  if (!fs.existsSync(dir)) return;
+  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, e.name), rel = path.relative(WEB, full).split(path.sep).join('/');
+    if (e.isDirectory()) addStaticDir(full);
+    else if (MDS_MIME[path.extname(e.name)]) STATIC[`/${rel}`] = [rel, MDS_MIME[path.extname(e.name)]];
+  }
+};
+addStaticDir(path.join(WEB, 'mds')); addStaticDir(path.join(WEB, 'ui'));
 const IMG_MIME = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp' };
 const FILE_MIME = { html: 'text/html; charset=utf-8', pdf: 'application/pdf', pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation' };
 const LOGO_MAX = 10 * 1024 * 1024;

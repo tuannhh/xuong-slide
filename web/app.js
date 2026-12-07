@@ -1,28 +1,26 @@
-// Giao diện Xưởng slide: form tạo slide, danh sách/chi tiết việc, thiết lập (Drive, Telegram, tự khởi động).
-// Mọi chữ hiển thị đều đi qua textContent (không innerHTML) — dữ liệu từ tài liệu/Telegram không thể chèn mã vào trang.
+// Giao diện Xưởng slide (MISA Design System): form tạo slide, danh sách/chi tiết việc, kết nối và cài đặt (Drive, Telegram, tự khởi động).
+// Control dùng chung nằm ở /ui/mds-ui.js; theme/mật độ ở /ui/theme.js. Mọi chữ hiển thị đi qua textContent (không innerHTML) —
+// dữ liệu từ tài liệu/Telegram không thể chèn mã vào trang.
+import { h, icon, hydrateIcons, toast as mdsToast, confirmDialog, dialog, popover, closePopover, menu, mountSelect, setBusy, tag, progress, alertBox, emptyState, button } from '/ui/mds-ui.js';
+import { THEME_LIST, DENSITY_LIST, currentTheme, currentDensity, currentHeaderMode, applyTheme, applyDensity, applyHeaderMode } from '/ui/theme.js';
+
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
-const h = (tag, attrs = {}, ...kids) => {
-  const e = document.createElement(tag);
-  for (const [k, v] of Object.entries(attrs ?? {})) {
-    if (v === false || v == null) continue;
-    if (k === 'class') e.className = v; else if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else if (k === 'text') e.textContent = v; else e.setAttribute(k, v === true ? '' : v);
-  }
-  for (const c of kids.flat()) if (c != null && c !== false) e.append(c.nodeType ? c : document.createTextNode(String(c)));
-  return e;
-};
 const api = async (method, url, body) => {
   const r = await fetch(url, { method, headers: { 'x-xslide': '1', ...(body !== undefined ? { 'content-type': 'application/json' } : {}) }, body: body !== undefined ? JSON.stringify(body) : undefined });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.error || `Lỗi ${r.status}`);
   return j;
 };
-const toast = (msg, bad = false) => { const t = h('div', { class: bad ? 'bad' : '', text: msg }); $('#toast').append(t); setTimeout(() => t.remove(), bad ? 7000 : 3500); };
+const toast = (msg, bad = false) => mdsToast(msg, bad ? 'error' : 'success');
 const fmtSize = (n) => (n > 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
 const fmtTime = (t) => (t ? new Date(t).toLocaleString('vi-VN') : '');
 const lines = (s) => String(s).split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
 const STATE = { draft: 'Bản nháp', queued: 'Đang chờ', running: 'Đang chạy', done: 'Xong', error: 'Lỗi', cancelled: 'Đã huỷ' };
+const STATE_COLOR = { draft: 'neutral', queued: 'brand', running: 'brand', done: 'success', error: 'danger', cancelled: 'neutral' };
 const POS_LABEL = { 'top-left': 'Trên – trái', 'top-center': 'Trên – giữa', 'top-right': 'Trên – phải', 'bottom-left': 'Dưới – trái', 'bottom-center': 'Dưới – giữa', 'bottom-right': 'Dưới – phải' };
+const stateTag = (j) => tag(j.state === 'queued' && j.position ? `Chờ (thứ ${j.position})` : STATE[j.state] ?? j.state, STATE_COLOR[j.state] ?? 'neutral');
+const sourceText = (j) => (j.source === 'telegram' ? 'từ Telegram' : j.source === 'cli' ? 'từ dòng lệnh' : 'từ form');
 
 let meta = null;
 const F = { files: [], logoFile: null, logoSaved: '', logoUrl: '', pos: 'top-right', theme: 'auto', tab: 'upload' };
@@ -36,26 +34,32 @@ function route() {
   const [name, arg] = path.split('/');
   const v = views.includes(name) ? name : 'new';
   for (const x of views) $(`#v-${x}`).hidden = x !== v;
-  $$('nav a').forEach((a) => a.classList.toggle('on', a.dataset.nav === (v === 'job' ? 'jobs' : v)));
+  $$('.subnav a').forEach((a) => { const on = a.dataset.nav === (v === 'job' ? 'jobs' : v); a.classList.toggle('on', on); if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
   if (v === 'jobs') { loadJobs(); timer = setInterval(loadJobs, 3000); }
   if (v === 'job') openJob(arg);
   if (v === 'settings') { loadSettings(); timer = setInterval(refreshTelegram, 4000); }
-  window.scrollTo(0, 0);
+  $$('.scroll').forEach((s) => { s.scrollTop = 0; });
 }
 window.addEventListener('hashchange', route);
 
 // ───────── FORM: nhập liệu
 function bindTabs() {
-  $$('#srcTabs button').forEach((b) => b.addEventListener('click', () => {
+  const tabs = $$('#srcTabs button');
+  const pick = (b) => {
     F.tab = b.dataset.t;
-    $$('#srcTabs button').forEach((x) => x.classList.toggle('on', x === b));
+    tabs.forEach((x) => { x.setAttribute('aria-selected', String(x === b)); x.tabIndex = x === b ? 0 : -1; });
     $$('[data-pane]').forEach((p) => { p.hidden = p.dataset.pane !== F.tab; });
-  }));
+  };
+  tabs.forEach((b, i) => {
+    b.addEventListener('click', () => pick(b));
+    b.addEventListener('keydown', (e) => { const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0; if (d) { e.preventDefault(); const n = tabs[(i + d + tabs.length) % tabs.length]; pick(n); n.focus(); } });
+  });
+  pick(tabs[0]);
 }
 function renderFiles() {
   const ul = $('#fileList'); ul.replaceChildren();
-  for (const f of F.files) ul.append(h('li', {}, h('span', { class: 'nm', text: f.name }), h('span', { class: 'mute small', text: fmtSize(f.size) }),
-    h('button', { type: 'button', title: 'Bỏ file này', 'aria-label': `Bỏ ${f.name}`, onclick: () => { F.files = F.files.filter((x) => x !== f); renderFiles(); refresh(); }, text: '×' })));
+  for (const f of F.files) ul.append(h('li', {}, icon('file', 16), h('span', { class: 'nm', text: f.name }), h('span', { class: 'sz', text: fmtSize(f.size) }),
+    h('button', { type: 'button', class: 'icon-btn', title: 'Bỏ file này', 'aria-label': `Bỏ ${f.name}`, onclick: () => { F.files = F.files.filter((x) => x !== f); renderFiles(); refresh(); } }, icon('x', 16))));
 }
 function addFiles(list) {
   const ok = /\.(pdf|docx?|pptx|xlsx|csv|txt|md|markdown|jpe?g|png|webp|gif|bmp)$/i;
@@ -79,7 +83,7 @@ function setLogo(file, savedName) {
   F.logoFile = file; F.logoSaved = savedName ?? '';
   if (F.logoUrl.startsWith('blob:')) URL.revokeObjectURL(F.logoUrl);
   F.logoUrl = file ? URL.createObjectURL(file) : savedName ? `/api/last-logo?name=${encodeURIComponent(savedName)}` : '';
-  const prev = $('#logoPrev'); prev.replaceChildren(F.logoUrl ? h('img', { src: F.logoUrl, alt: 'Logo đã chọn' }) : h('span', { class: 'mute small', text: 'Chưa có logo' }));
+  const prev = $('#logoPrev'); prev.replaceChildren(F.logoUrl ? h('img', { src: F.logoUrl, alt: 'Logo đã chọn' }) : h('span', { class: 'mute', text: 'Chưa có logo' }));
   $('#logoDel').hidden = !F.logoUrl;
   refresh();
 }
@@ -94,27 +98,28 @@ function bindLogo() {
   });
   $('#logoDel').addEventListener('click', () => setLogo(null, ''));
   const pos = $('#pos');
-  for (const p of meta.logoPositions) pos.append(h('button', { type: 'button', 'data-p': p.id, title: p.label, onclick: () => { F.pos = p.id; markPos(); refresh(); }, text: POS_LABEL[p.id] ?? p.label }));
+  for (const p of meta.logoPositions) pos.append(h('button', { type: 'button', role: 'radio', 'data-p': p.id, 'aria-checked': 'false', title: p.label, onclick: () => { F.pos = p.id; markPos(); refresh(); }, text: POS_LABEL[p.id] ?? p.label }));
 }
-const markPos = () => $$('#pos button').forEach((b) => b.classList.toggle('on', b.dataset.p === F.pos));
+const markPos = () => $$('#pos button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.p === F.pos)));
 
 function renderThemes() {
   const box = $('#themes'); box.replaceChildren();
   const card = (id, node) => { const b = h('button', { type: 'button', class: `th ${id === 'auto' ? 'auto' : ''}`, 'data-id': id, onclick: () => { F.theme = id; markTheme(); refresh(); } }, node); box.append(b); };
-  card('auto', [h('div', { class: 'sp', text: '✨' }), h('b', { text: 'Claude chọn' }), h('small', { text: 'Theo nội dung bài' })]);
+  card('auto', [h('div', { class: 'sp' }, icon('layout-grid', 20)), h('b', { text: 'Claude chọn' }), h('small', { text: 'Theo nội dung bài' })]);
   for (const t of meta.themes) card(t.id, [h('div', { class: `sp ${t.dark ? 'dark' : ''}` }, t.palette.slice(0, 5).map((c) => h('i', { style: `background:${c}` }))), h('b', { text: t.label.split(' — ')[0] }), h('small', { text: (t.label.split(' — ')[1] ?? '').slice(0, 48) })]);
   markTheme();
 }
-const markTheme = () => $$('#themes .th').forEach((b) => b.classList.toggle('on', b.dataset.id === F.theme));
-function fillFonts() {
-  for (const id of ['fHead', 'fBody']) {
-    const s = $(`#${id}`); s.replaceChildren(h('option', { value: '', text: 'Theo theme (mặc định)' }), ...meta.fonts.map((f) => h('option', { value: f.key, text: f.family })));
-  }
+const markTheme = () => $$('#themes .th').forEach((b) => { const on = b.dataset.id === F.theme; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
+function mountSelects() {
+  const fonts = [{ value: '', label: 'Theo theme (mặc định)' }, ...meta.fonts.map((f) => ({ value: f.key, label: f.family }))];
+  mountSelect($('#fHead'), { options: fonts }); mountSelect($('#fBody'), { options: fonts });
+  mountSelect($('#aiModel')); mountSelect($('#aiEffort'));
+  mountSelect($('#sModel')); mountSelect($('#sEffort'));
+  fillAi();
 }
 function fillAi() {
-  const m = $('#aiModel'), e = $('#aiEffort');
-  m.replaceChildren(h('option', { value: '', text: `Theo thiết lập máy (${meta.settings.ai.model})` }), ...meta.models.map((x) => h('option', { value: x.id, text: x.label })));
-  e.replaceChildren(h('option', { value: '', text: `Theo thiết lập máy (${meta.settings.ai.effort})` }), ...meta.efforts.map((x) => h('option', { value: x, text: x })));
+  $('#aiModel').setOptions([{ value: '', label: `Theo thiết lập máy (${meta.settings.ai.model})` }, ...meta.models.map((x) => ({ value: x.id, label: x.label }))]);
+  $('#aiEffort').setOptions([{ value: '', label: `Theo thiết lập máy (${meta.settings.ai.effort})` }, ...meta.efforts.map((x) => ({ value: x, label: x }))]);
 }
 
 function applyForm(f) {
@@ -151,23 +156,25 @@ function collect() {
     ai: model || effort ? { model: model || meta.settings.ai.model, effort: effort || meta.settings.ai.effort } : null,
   };
 }
+// Trả về danh sách lỗi {msg, focus}: focus là bộ chọn của control cần đưa con trỏ tới (MDS: tự focus vào trường lỗi đầu tiên)
 function problems(s) {
-  const out = [];
-  if (!F.files.length && !s.sources.paste.trim() && !s.sources.localPaths.length && !s.sources.driveLinks.length) out.push('Chưa có tài liệu gốc: tải file lên, nhập đường dẫn, dán nội dung hoặc nhập link Google Drive.');
-  if (s.pages.mode === 'count' && !(s.pages.count >= meta.pages.min && s.pages.count <= meta.pages.max)) out.push(`Số trang phải từ ${meta.pages.min} đến ${meta.pages.max}.`);
-  for (const p of s.sources.localPaths) if (!/^([a-zA-Z]:[\\/]|\\\\|\/|~[\\/])/.test(p)) out.push(`Đường dẫn cần đầy đủ (ví dụ D:\\Tai-lieu\\bai.docx): ${p}`);
-  for (const l of s.sources.driveLinks) if (!/^https?:\/\/(drive|docs)\.google\.com\//.test(l)) out.push(`Link Google Drive không đúng dạng: ${l}`);
-  if (!meta.claude) out.push('Máy chưa có lệnh claude (Claude Code). Xem trang Thiết lập → Kiểm tra máy.');
-  if (!meta.skill) out.push('Máy chưa có skill misa-html-deck. Xem trang Thiết lập → Kiểm tra máy.');
+  const out = [], srcField = { upload: '#drop', path: '#paths', paste: '#paste', drive: '#drives' }[F.tab];
+  if (!F.files.length && !s.sources.paste.trim() && !s.sources.localPaths.length && !s.sources.driveLinks.length) out.push({ msg: 'Chưa có tài liệu gốc: tải file lên, nhập đường dẫn, dán nội dung hoặc nhập link Google Drive.', focus: srcField });
+  if (s.pages.mode === 'count' && !(s.pages.count >= meta.pages.min && s.pages.count <= meta.pages.max)) out.push({ msg: `Số trang phải từ ${meta.pages.min} đến ${meta.pages.max}.`, focus: '#pcount' });
+  for (const p of s.sources.localPaths) if (!/^([a-zA-Z]:[\\/]|\\\\|\/|~[\\/])/.test(p)) out.push({ msg: `Đường dẫn cần đầy đủ (ví dụ D:\\Tai-lieu\\bai.docx): ${p}`, focus: '#paths' });
+  for (const l of s.sources.driveLinks) if (!/^https?:\/\/(drive|docs)\.google\.com\//.test(l)) out.push({ msg: `Link Google Drive không đúng dạng: ${l}`, focus: '#drives' });
+  if (!meta.claude) out.push({ msg: 'Máy chưa có lệnh claude (Claude Code). Xem trang Kết nối và cài đặt → Kiểm tra máy.' });
+  if (!meta.skill) out.push({ msg: 'Máy chưa có skill misa-html-deck. Xem trang Kết nối và cài đặt → Kiểm tra máy.' });
   return out;
 }
 function refresh() {
   const s = collect(), th = meta.themes.find((t) => t.id === s.theme);
+  $$('.invalid').forEach((x) => x.classList.remove('invalid'));
   // xem trước
   const mini = $('#mini'), lg = $('#miniLogo');
   mini.classList.toggle('dark', !!th?.dark);
   $('#miniTitle').classList.toggle('up', s.titleUpper);
-  const accent = s.accent || th?.palette?.[0] || '#1557f0';
+  const accent = s.accent || th?.palette?.[0] || '';
   mini.style.setProperty('--ac', accent);
   $('#miniPr i').style.background = accent; lg.style.background = F.logoUrl ? 'none' : accent;
   lg.className = `lg${F.logoUrl ? ' img' : ''}`;
@@ -191,63 +198,80 @@ function refresh() {
   const set = (id, n) => { $(id).textContent = n ? String(n) : ''; };
   set('#bUpload', F.files.length); set('#bPath', s.sources.localPaths.length); set('#bPaste', s.sources.paste.trim() ? 1 : 0); set('#bDrive', s.sources.driveLinks.length);
   $('#pasteCount').textContent = s.sources.paste ? `${s.sources.paste.length.toLocaleString('vi-VN')} ký tự` : '';
-  $$('.opt').forEach((o) => o.classList.toggle('on', $('input', o).checked));
-  $('#pcount').disabled = s.pages.mode !== 'count';
+}
+const formDirty = () => { const s = collect(); return !!(F.files.length || s.sources.paste.trim() || s.sources.localPaths.length || s.sources.driveLinks.length || s.title || s.notes); };
+function clearForm() {
+  F.files = []; renderFiles(); for (const id of ['#paste', '#paths', '#drives', '#title', '#notes']) $(id).value = '';
+  refresh();
 }
 
 async function submit() {
   const spec = collect(), errs = problems(spec);
-  const box = $('#err'); box.hidden = !errs.length; box.replaceChildren(...errs.map((e) => h('div', { text: e })));
-  if (errs.length) return box.scrollIntoView({ block: 'nearest' });
-  const go = $('#go'); go.disabled = true;
+  const box = $('#err'); box.hidden = !errs.length;
+  box.replaceChildren(icon('alert-circle', 16), h('div', {}, errs.map((e) => h('div', { text: e.msg }))));
+  if (errs.length) {
+    const first = errs.find((e) => e.focus);
+    if (first) { const el = $(first.focus); el?.classList.add('invalid'); el?.focus(); }
+    box.scrollIntoView({ block: 'nearest' });
+    return;
+  }
+  const go = $('#go'); setBusy(go, true, 'Đang tạo việc…');
   let id = null;
   try {
-    go.textContent = 'Đang tạo việc…';
     ({ id } = await api('POST', '/api/jobs', { spec, source: 'web', start: false }));
     let i = 0;
     for (const f of F.files) {
-      go.textContent = `Đang tải lên ${++i}/${F.files.length}: ${f.name}`;
+      go.lastChild.textContent = `Đang tải lên ${++i}/${F.files.length}: ${f.name}`;
       const r = await fetch(`/api/jobs/${id}/upload?name=${encodeURIComponent(f.name)}`, { method: 'POST', headers: { 'x-xslide': '1', 'content-type': 'application/octet-stream' }, body: f });
       if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || `Tải lên lỗi ${r.status}`);
     }
     if (F.logoFile) {
-      go.textContent = 'Đang tải logo…';
+      go.lastChild.textContent = 'Đang tải logo…';
       const r = await fetch(`/api/jobs/${id}/logo?name=${encodeURIComponent(F.logoFile.name)}`, { method: 'POST', headers: { 'x-xslide': '1', 'content-type': 'application/octet-stream' }, body: F.logoFile });
       if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || `Tải logo lỗi ${r.status}`);
       const j = await r.json(); F.logoSaved = j.name; F.logoFile = null;
     }
-    go.textContent = 'Đang xếp hàng…';
+    go.lastChild.textContent = 'Đang xếp hàng…';
     await api('POST', `/api/jobs/${id}/start`);
-    F.files = []; renderFiles(); $('#paste').value = ''; $('#paths').value = ''; $('#drives').value = ''; $('#title').value = '';
+    clearForm(); box.hidden = true;
     location.hash = `#/job/${id}`;
   } catch (e) {
     if (id) await api('DELETE', `/api/jobs/${id}`).catch(() => {});
-    box.hidden = false; box.replaceChildren(h('div', { text: e.message }));
+    box.hidden = false; box.replaceChildren(icon('alert-circle', 16), h('div', { text: e.message }));
     toast(e.message, true);
-  } finally { go.disabled = false; go.textContent = 'Bắt đầu tạo slide'; refresh(); }
+  } finally { setBusy(go, false); refresh(); }
 }
 
-// ───────── DANH SÁCH VIỆC
+// ───────── DANH SÁCH VIỆC (bảng MDS: header neutral-200, hàng 2 dòng 56px)
 async function loadJobs() {
   let r; try { r = await api('GET', '/api/jobs'); } catch (e) { return; }
   const list = $('#jobList');
   const active = r.jobs.filter((j) => ['queued', 'running'].includes(j.state)).length;
-  $('#navCount').textContent = active ? `(${active})` : '';
-  if (!r.jobs.length) return list.replaceChildren(h('div', { class: 'empty' }, 'Chưa có việc nào. ', h('a', { href: '#/new', text: 'Tạo slide đầu tiên' })));
-  list.replaceChildren(...r.jobs.map((j) => h('a', { class: 'jc', href: `#/job/${j.id}` },
-    h('div', {}, h('div', { class: 'nm', text: j.title || '(chưa có tên)' }), h('div', { class: 'meta', text: `${fmtTime(j.createdAt)} · ${j.source === 'telegram' ? 'từ Telegram' : j.source === 'cli' ? 'từ dòng lệnh' : 'từ form'}${j.slides ? ` · ${j.slides} trang` : ''}${j.state === 'running' || j.state === 'queued' ? ` · ${j.stepLabel ?? ''}` : ''}` })),
-    h('div', { style: 'text-align:right' }, h('span', { class: `pill ${j.state}`, text: j.state === 'queued' && j.position ? `Chờ (thứ ${j.position})` : STATE[j.state] ?? j.state }), j.state === 'running' ? h('div', { class: 'meta', text: `${j.progress ?? 0}%` }) : null),
-    j.state === 'running' ? h('div', { class: 'bar', style: 'grid-column:1/-1' }, h('i', { style: `width:${j.progress ?? 0}%` })) : null)));
+  $('#navCount').textContent = active ? String(active) : '';
+  if (!r.jobs.length) return list.replaceChildren(h('section', { class: 'card' }, emptyState({ title: 'Chưa có việc nào', description: 'Tạo bài trình chiếu đầu tiên từ tài liệu gốc của bạn.', actions: [button('Tạo slide mới', { variant: 'primary', icon: 'plus', onClick: () => { location.hash = '#/new'; } })] })));
+  const head = h('tr', {}, ['Tên bài', 'Nguồn', 'Trạng thái', 'Tiến độ', 'Tạo lúc'].map((t) => h('th', { text: t })));
+  const rows = r.jobs.map((j) => {
+    const open = () => { location.hash = `#/job/${j.id}`; };
+    const busy = j.state === 'running' || j.state === 'queued';
+    return h('tr', { onclick: open },
+      h('td', {}, h('a', { class: 'c-nm', href: `#/job/${j.id}`, onclick: (e) => e.stopPropagation(), text: j.title || '(chưa có tên)' }), h('span', { class: 'c-sub', text: `${j.slides ? `${j.slides} trang` : ''}${busy ? `${j.slides ? ' · ' : ''}${j.stepLabel ?? ''}` : ''}` || '—' })),
+      h('td', { text: sourceText(j) }),
+      h('td', {}, stateTag(j)),
+      h('td', {}, j.state === 'running' ? progress(j.progress ?? 0, `${j.progress ?? 0}%`) : j.state === 'done' ? '100%' : '—'),
+      h('td', { text: fmtTime(j.createdAt) }));
+  });
+  const table = h('table', { class: 'mds-table' }, h('colgroup', {}, ...['34%', '14%', '14%', '18%', '20%'].map((w) => h('col', { style: `width:${w}` }))), h('thead', {}, head), h('tbody', {}, rows));
+  list.replaceChildren(h('section', { class: 'card mds-table-card' }, table));
 }
 
-// ───────── CHI TIẾT MỘT VIỆC
+// ───────── CHI TIẾT MỘT VIỆC (nút thao tác ghim góc trên bên phải: phụ → Primary → More)
 let cur = { id: null, logAt: 0, log: null, sig: '' };
 async function openJob(id) {
   const body = $('#jobBody');
-  if (cur.id !== id) { cur = { id, logAt: 0, log: h('pre', { class: 'log', text: '' }), sig: '' }; body.replaceChildren(h('p', { class: 'mute', text: 'Đang tải…' })); }
+  if (cur.id !== id) { cur = { id, logAt: 0, log: h('pre', { class: 'log', text: '' }), sig: '' }; $('#jobHead').replaceChildren(h('div', { class: 'ph-title' }, h('h1', { text: 'Chi tiết việc' }))); body.replaceChildren(h('p', { class: 'mute', text: 'Đang tải…' })); }
   const tick = async () => {
     if (cur.id !== id) return;
-    let j; try { j = await api('GET', `/api/jobs/${id}`); } catch (e) { body.replaceChildren(h('div', { class: 'empty', text: e.message })); clearInterval(timer); return; }
+    let j; try { j = await api('GET', `/api/jobs/${id}`); } catch (e) { body.replaceChildren(h('section', { class: 'card' }, emptyState({ title: 'Không mở được việc này', description: e.message, actions: [button('Về danh sách', { variant: 'neutral', onClick: () => { location.hash = '#/jobs'; } })] }))); $('#jobHead').replaceChildren(h('div', { class: 'ph-title' }, h('h1', { text: 'Chi tiết việc' }))); clearInterval(timer); return; }
     try { const l = await api('GET', `/api/jobs/${id}/log?from=${cur.logAt}`); if (l.text) { const stick = cur.log.scrollTop + cur.log.clientHeight >= cur.log.scrollHeight - 30; cur.log.textContent += l.text; cur.logAt = l.next; if (stick) cur.log.scrollTop = cur.log.scrollHeight; } } catch { /* chưa có log */ }
     const sig = [j.state, j.progress, j.stepLabel, j.position, j.error, (j.warnings ?? []).length, j.title].join('|');
     if (sig !== cur.sig) { cur.sig = sig; renderJob(j); }
@@ -256,50 +280,73 @@ async function openJob(id) {
   await tick();
   if (!timer) timer = setInterval(tick, 1500);
 }
+function jobActions(j, o, running) {
+  const dl = ['pdf', 'pptx', 'html'].filter((k) => o[k]);
+  const acts = [], more = [];
+  const kind = (k) => button(`Tải ${k.toUpperCase()}`, { href: `/api/jobs/${j.id}/file?kind=${k}`, icon: 'download' });
+  if (j.state === 'done') {
+    if (j.drive?.folderLink) acts.push(button('Mở trên Google Drive', { href: j.drive.folderLink, icon: 'external-link' }));
+    acts.push(button('Mở thư mục', { icon: 'folder', onClick: () => api('POST', `/api/jobs/${j.id}/open`).catch((e) => toast(e.message, true)) }));
+    dl.slice(1).reverse().forEach((k) => acts.push(kind(k)));
+    if (dl[0]) { const b = kind(dl[0]); b.className = 'mds-btn primary'; acts.push(b); }
+    more.push({ label: 'Làm lại từ đầu', icon: 'refresh', onClick: () => act(j.id, 'retry', 'Đã xếp hàng chạy lại.') });
+  } else if (running) {
+    acts.push(button('Huỷ việc', { onClick: async () => { if (await confirmDialog({ title: 'Huỷ việc này?', message: 'Việc đang chạy sẽ dừng lại. Bạn có thể bấm “Thử lại” để chạy lại từ đầu.', confirmText: 'Huỷ việc', cancelText: 'Giữ lại', danger: true })) act(j.id, 'cancel', 'Đã huỷ.'); } }));
+  } else if (j.state === 'draft') {
+    acts.push(button('Bắt đầu', { variant: 'primary', onClick: () => act(j.id, 'start', 'Đã xếp hàng.') }));
+  } else {   // error | cancelled
+    acts.push(button('Thử lại', { variant: 'primary', icon: 'refresh', onClick: () => act(j.id, 'retry', 'Đã xếp hàng chạy lại.') }));
+  }
+  if (!running) { if (more.length) more.push({ sep: true }); more.push({ label: 'Xoá việc', icon: 'trash', danger: true, onClick: async () => {
+    if (!await confirmDialog({ title: 'Xoá việc này?', message: 'File kết quả đã xuất vẫn còn trong thư mục lưu. Thao tác này không hoàn tác được.', confirmText: 'Xoá', cancelText: 'Hủy', danger: true })) return;
+    try { await api('DELETE', `/api/jobs/${j.id}`); location.hash = '#/jobs'; toast('Đã xoá việc.'); } catch (e) { toast(e.message, true); } } }); }
+  if (more.length) {
+    const mb = h('button', { type: 'button', class: 'mds-btn icon', 'aria-label': 'Khác', 'aria-haspopup': 'menu', 'aria-expanded': 'false', 'data-tip': 'Khác', style: 'position:relative' }, icon('dots', 16));
+    mb.addEventListener('click', () => (mb.getAttribute('aria-expanded') === 'true' ? closePopover() : menu(mb, more)));
+    acts.push(mb);
+  }
+  return acts;
+}
 function renderJob(j) {
   const s = j.spec ?? {}, o = j.outputs ?? {};
   const running = ['queued', 'running'].includes(j.state);
   const stepIdx = Math.max(0, j.stepIndex ?? -1);
-  const card = h('div', { class: 'card' },
-    h('div', { style: 'display:flex;gap:12px;align-items:center;flex-wrap:wrap' }, h('h1', { style: 'margin:0', text: j.title || 'Slide mới' }), h('span', { class: `pill ${j.state}`, text: j.state === 'queued' && j.position ? `Chờ (thứ ${j.position})` : STATE[j.state] ?? j.state })),
-    running ? [h('div', { class: 'bar' }, h('i', { style: `width:${j.progress ?? 0}%` })), h('div', { class: 'small mute', text: `${j.progress ?? 0}% · ${j.stepLabel ?? ''}` }),
+  $('#jobHead').replaceChildren(
+    h('a', { class: 'mds-btn ghost', href: '#/jobs', style: 'min-width:0;padding:0 8px', 'aria-label': 'Tất cả việc', title: 'Tất cả việc' }, icon('arrow-left', 16)),
+    h('div', { class: 'ph-title' }, h('div', { class: 'inline' }, h('h1', { text: j.title || 'Slide mới' }), stateTag(j)), h('p', { text: `Mã việc ${j.id} · ${fmtTime(j.createdAt)} · ${sourceText(j)}` })),
+    h('div', { class: 'ph-actions' }, jobActions(j, o, running)));
+  const status = h('section', { class: 'card' }, h('div', { class: 'card-h' }, h('h2', { text: 'Tiến trình' })),
+    running ? [progress(j.progress ?? 0, `${j.progress ?? 0}%`), h('div', { class: 'small mute', style: 'margin-top:4px', text: j.stepLabel ?? '' }),
       h('div', { class: 'steps' }, meta.steps.map((st, i) => h('span', { class: j.state === 'running' && i === stepIdx ? 'cur' : j.state === 'running' && i < stepIdx ? 'did' : '', text: st.label })))] : null,
-    j.state === 'error' ? h('div', { class: 'err', text: j.error }) : null,
-    (j.warnings ?? []).length ? h('div', { class: 'err', style: 'background:#fff4dd;color:#7a4b00' }, h('b', { text: 'Cần xem lại: ' }), h('ul', { style: 'margin:4px 0 0;padding-left:18px' }, j.warnings.map((w) => h('li', { text: w })))) : null,
-    j.state === 'done' ? h('div', { class: 'ok-box', text: `Xong lúc ${fmtTime(j.finishedAt)}${j.slides ? ` · ${j.slides} trang` : ''}${j.theme ? ` · theme ${j.theme}` : ''}.` }) : null,
-    h('div', { class: 'btns' },
-      ...['html', 'pdf', 'pptx'].filter((k) => o[k]).map((k) => h('a', { class: `btn ${k === 'pdf' ? 'pri' : ''}`, href: `/api/jobs/${j.id}/file?kind=${k}`, text: `Tải ${k.toUpperCase()}` })),
-      j.state === 'done' ? h('button', { class: 'btn', onclick: () => api('POST', `/api/jobs/${j.id}/open`).catch((e) => toast(e.message, true)), text: 'Mở thư mục' }) : null,
-      j.drive?.folderLink ? h('a', { class: 'btn', href: j.drive.folderLink, target: '_blank', rel: 'noopener', text: 'Mở trên Google Drive' }) : null,
-      j.state === 'draft' ? h('button', { class: 'btn pri', onclick: () => act(j.id, 'start', 'Đã xếp hàng.'), text: 'Bắt đầu' }) : null,
-      running ? h('button', { class: 'btn bad', onclick: () => confirm('Huỷ việc này?') && act(j.id, 'cancel', 'Đã huỷ.'), text: 'Huỷ' }) : null,
-      ['error', 'cancelled', 'done'].includes(j.state) ? h('button', { class: 'btn', onclick: () => act(j.id, 'retry', 'Đã xếp hàng chạy lại.'), text: j.state === 'done' ? 'Làm lại từ đầu' : 'Thử lại' }) : null,
-      !running ? h('button', { class: 'btn bad', onclick: async () => { if (!confirm('Xoá việc này? File kết quả đã xuất vẫn còn trong thư mục lưu.')) return; try { await api('DELETE', `/api/jobs/${j.id}`); location.hash = '#/jobs'; } catch (e) { toast(e.message, true); } }, text: 'Xoá' }) : null));
-  const info = h('div', { class: 'card' }, h('h2', { text: 'Thiết lập của việc này', style: 'margin-bottom:10px' }), h('dl', { class: 'kv' },
-    ...[['Mã việc', j.id], ['Nguồn', `${(j.uploads ?? []).length ? `${j.uploads.length} file tải lên` : ''}${(s.sources?.localPaths ?? []).length ? ` · ${s.sources.localPaths.length} đường dẫn` : ''}${(s.sources?.driveLinks ?? []).length ? ` · ${s.sources.driveLinks.length} link Drive` : ''}${s.sources?.paste ? ' · nội dung dán' : ''}`.replace(/^ · /, '') || '—'],
+    j.state === 'error' ? alertBox('danger', j.error || 'Việc gặp lỗi.') : null,
+    (j.warnings ?? []).length ? alertBox('warning', h('b', { text: 'Cần xem lại:' }), h('ul', {}, j.warnings.map((w) => h('li', { text: w })))) : null,
+    j.state === 'done' ? alertBox('success', `Xong lúc ${fmtTime(j.finishedAt)}${j.slides ? ` · ${j.slides} trang` : ''}${j.theme ? ` · theme ${j.theme}` : ''}.`) : null,
+    !running && j.state !== 'done' && j.state !== 'error' ? h('p', { class: 'mute', style: 'margin:0', text: j.state === 'draft' ? 'Bản nháp chưa chạy. Bấm “Bắt đầu” để xếp hàng.' : 'Việc đã dừng.' }) : null);
+  const info = h('section', { class: 'card' }, h('div', { class: 'card-h' }, h('h2', { text: 'Thiết lập của việc này' })), h('dl', { class: 'kv' },
+    ...[['Nguồn', `${(j.uploads ?? []).length ? `${j.uploads.length} file tải lên` : ''}${(s.sources?.localPaths ?? []).length ? ` · ${s.sources.localPaths.length} đường dẫn` : ''}${(s.sources?.driveLinks ?? []).length ? ` · ${s.sources.driveLinks.length} link Drive` : ''}${s.sources?.paste ? ' · nội dung dán' : ''}`.replace(/^ · /, '') || '—'],
       ['Số trang', s.pages?.mode === 'count' ? `${s.pages.count} trang` : s.pages?.mode === 'keep' ? 'giữ nguyên bản gốc' : 'Claude tự quyết'], ['Theme', s.theme === 'auto' ? 'Claude chọn' : s.theme],
       ['Font', s.fonts?.head || s.fonts?.body ? `${s.fonts.head || 'theo theme'} / ${s.fonts.body || 'theo theme'}` : 'theo theme'], ['Logo', s.logo?.file ? `${s.logo.file} (${POS_LABEL[s.logo.pos]})` : 'không dùng'],
       ['Tiêu đề viết hoa', s.titleUpper ? 'có' : 'không'], ['Tiến trình · số trang', `${s.showProgress ? 'có' : 'không'} · ${s.showPageNumber ? 'có' : 'không'}`], ['Thư mục kết quả', o.dir || '—']]
       .flatMap(([a, b]) => [h('dt', { text: a }), h('dd', { text: b })])));
-  const parts = [card];
-  if (j.state === 'done' || (j.stepIndex ?? 0) >= 3) parts.push(h('div', { class: 'card' }, h('h2', { text: 'Ảnh xem nhanh các trang', style: 'margin-bottom:10px' }), h('img', { class: 'sheet', src: `/api/jobs/${j.id}/sheet?t=${j.finishedAt ?? j.progress}`, alt: 'Ảnh lưới các trang', onerror: (e) => { e.target.closest('.card').remove(); } })));
-  parts.push(h('div', { class: 'card' }, h('h2', { text: 'Nhật ký', style: 'margin-bottom:10px' }), cur.log), info);
+  const parts = [status];
+  if (j.state === 'done' || (j.stepIndex ?? 0) >= 3) parts.push(h('section', { class: 'card' }, h('div', { class: 'card-h' }, h('h2', { text: 'Ảnh xem nhanh các trang' })), h('img', { class: 'sheet', src: `/api/jobs/${j.id}/sheet?t=${j.finishedAt ?? j.progress}`, alt: 'Ảnh lưới các trang', onerror: (e) => { e.target.closest('.card').remove(); } })));
+  parts.push(h('section', { class: 'card' }, h('div', { class: 'card-h' }, h('h2', { text: 'Nhật ký' })), cur.log), info);
   $('#jobBody').replaceChildren(...parts);
 }
 async function act(id, what, msg) { try { await api('POST', `/api/jobs/${id}/${what}`); toast(msg); cur.sig = ''; cur.logAt = 0; cur.log.textContent = ''; openJob(id); } catch (e) { toast(e.message, true); } }
 
-// ───────── THIẾT LẬP
+// ───────── KẾT NỐI VÀ CÀI ĐẶT
 async function loadSettings() {
   $('#selfUrl').textContent = `http://localhost:${meta.port}`;
   const s = await api('GET', '/api/settings');
   $('#sOut').value = s.outputDir; $('#sKeep').value = s.keepJobs; $('#sDrive').checked = s.driveUpload;
-  $('#sModel').replaceChildren(...meta.models.map((m) => h('option', { value: m.id, text: m.label }))); $('#sModel').value = s.ai.model;
-  $('#sEffort').replaceChildren(...meta.efforts.map((x) => h('option', { value: x, text: x }))); $('#sEffort').value = s.ai.effort;
+  $('#sModel').setOptions(meta.models.map((m) => ({ value: m.id, label: m.label })), s.ai.model);
+  $('#sEffort').setOptions(meta.efforts.map((x) => ({ value: x, label: x })), s.ai.effort);
   loadDoctor(); loadAutostart(); refreshTelegram(true); loadDrive();
 }
 async function loadDoctor() {
-  const box = $('#doctor'); box.replaceChildren(h('span', { class: 'mute small', text: 'Đang kiểm tra…' }));
-  try { const c = await api('GET', '/api/doctor'); box.replaceChildren(...c.map((x) => h('div', { class: 'chk' }, h('span', { class: `mk ${x.ok ? 'ok' : 'bad'}`, text: x.ok ? '✓' : '✗' }), h('div', {}, h('b', { text: x.label }), h('div', { class: 'small mute', text: x.detail }), x.ok ? null : h('div', { class: 'small bad', text: `→ ${x.fix}` }))))); } catch (e) { box.textContent = e.message; }
+  const box = $('#doctor'); box.replaceChildren(h('span', { class: 'mute', text: 'Đang kiểm tra…' }));
+  try { const c = await api('GET', '/api/doctor'); box.replaceChildren(...c.map((x) => h('div', { class: 'chk' }, x.ok ? (() => { const s = icon('circle-check', 16); s.style.color = 'var(--mds-success)'; return s; })() : (() => { const s = icon('circle-x', 16); s.style.color = 'var(--mds-danger)'; return s; })(), h('div', {}, h('b', { text: x.label }), h('div', { class: 'small mute', text: x.detail }), x.ok ? null : h('div', { class: 'small bad-text', text: `→ ${x.fix}` }))))); } catch (e) { box.textContent = e.message; }
 }
 async function loadAutostart() {
   try {
@@ -312,6 +359,7 @@ async function loadAutostart() {
     $('#asLog').textContent = `Nhật ký: ${boot.on ? boot.log : a.log}`;
   } catch (e) { $('#asLog').textContent = e.message; }
 }
+const swRow = (title, note, input) => h('label', { class: 'sw-row' }, h('span', { class: 'sw-t' }, h('b', { text: title }), h('span', { text: note })), h('span', { class: 'mds-switch' }, input, h('i')));
 async function refreshTelegram(force) {
   if (!force && $('#v-settings').hidden) return;
   let t; try { t = await api('GET', '/api/telegram'); } catch { return; }
@@ -321,76 +369,122 @@ async function refreshTelegram(force) {
   const reload = () => refreshTelegram(true);
   const call = (m, body, ok) => async () => { try { await api(m, '/api/telegram', body); if (ok) toast(ok); } catch (e) { toast(e.message, true); } reload(); };
   if (!t.configured) {
-    const inp = h('input', { type: 'password', placeholder: '123456789:ABC… (mã bot do @BotFather cấp)', autocomplete: 'off' });
-    box.replaceChildren(h('ol', { class: 'small', style: 'padding-left:18px;margin:0 0 8px' }, h('li', { text: 'Mở Telegram, tìm @BotFather, gửi /newbot, đặt tên và tên đăng nhập cho bot.' }), h('li', { text: 'Chép mã bot (token) BotFather trả về và dán vào ô dưới.' }), h('li', { text: 'Gửi /start kèm mã 6 số cho bot của bạn để liên kết.' })), inp,
-      h('div', { class: 'btns' }, h('button', { class: 'btn pri', onclick: async (e) => { e.target.disabled = true; try { await api('PUT', '/api/telegram', { token: inp.value }); toast('Đã nhận mã bot.'); } catch (x) { toast(x.message, true); } reload(); }, text: 'Kết nối bot' })));
+    const inp = h('input', { type: 'password', class: 'mds-input', placeholder: '123456789:ABC… (mã bot do @BotFather cấp)', autocomplete: 'off', 'aria-label': 'Mã bot Telegram' });
+    box.replaceChildren(h('ol', { class: 'steps-list' }, h('li', { text: 'Mở Telegram, tìm @BotFather, gửi /newbot, đặt tên và tên đăng nhập cho bot.' }), h('li', { text: 'Chép mã bot (token) BotFather trả về và dán vào ô dưới.' }), h('li', { text: 'Gửi /start kèm mã 6 số cho bot của bạn để liên kết.' })), inp,
+      h('div', { class: 'btns end' }, button('Kết nối bot', { variant: 'primary', onClick: async (e) => { const b = e.currentTarget; setBusy(b, true); try { await api('PUT', '/api/telegram', { token: inp.value }); toast('Đã nhận mã bot.'); } catch (x) { toast(x.message, true); } reload(); } })));
   } else if (!t.linked) {
-    box.replaceChildren(h('p', { class: 'small', style: 'margin:0 0 8px' }, 'Bot ', h('b', { text: `@${t.bot}` }), ' đã sẵn sàng. Mở bot trong Telegram và gửi tin:'), h('div', { class: 'code-big', text: `/start ${t.code}` }),
-      t.error ? h('p', { class: 'small bad', text: t.error }) : h('p', { class: 'hint', text: 'Trang tự cập nhật khi liên kết xong.' }),
-      h('div', { class: 'btns' }, h('button', { class: 'btn sm bad', onclick: call('DELETE'), text: 'Gỡ bot này' })));
+    box.replaceChildren(h('p', { style: 'margin:0 0 8px' }, 'Bot ', h('b', { text: `@${t.bot}` }), ' đã sẵn sàng. Mở bot trong Telegram và gửi tin:'), h('div', { class: 'code-big', text: `/start ${t.code}` }),
+      t.error ? h('p', { class: 'field-err', text: t.error }) : h('p', { class: 'hint', text: 'Trang tự cập nhật khi liên kết xong.' }),
+      h('div', { class: 'btns end' }, button('Gỡ bot này', { variant: 'ghost', cls: 'danger-text', onClick: async () => { if (await confirmDialog({ title: 'Gỡ bot khỏi máy này?', message: 'Mã bot sẽ bị xoá khỏi máy. Bạn có thể nhập lại sau.', confirmText: 'Gỡ bot', danger: true })) call('DELETE')(); } })));
   } else {
-    const sw = (key, title, note) => h('div', { class: 'sw' }, h('div', { class: 't' }, h('b', { text: title }), h('span', { text: note })), h('label', { class: 'tg' }, h('input', { type: 'checkbox', checked: t.notify[key], onchange: (e) => call('PUT', { notify: { [key]: e.target.checked } })() }), h('i')));
-    box.replaceChildren(h('p', { class: 'small', style: 'margin:0' }, h('span', { class: 'dot on' }), 'Đã liên kết với ', h('b', { text: t.chatName }), ` qua @${t.bot}`), t.error ? h('p', { class: 'small bad', text: t.error }) : null,
-      sw('done', 'Báo khi slide xong', 'Gửi PDF và PPTX về điện thoại.'), sw('error', 'Báo khi lỗi', 'Kèm nguyên nhân.'), sw('boot', 'Báo khi máy khởi động', 'Biết xưởng đã sẵn sàng sau khi bật máy.'),
+    const sw = (key, title, note) => swRow(title, note, h('input', { type: 'checkbox', role: 'switch', checked: t.notify[key], onchange: (e) => call('PUT', { notify: { [key]: e.target.checked } })() }));
+    box.replaceChildren(h('p', { style: 'margin:0' }, h('span', { class: 'dot on' }), ' Đã liên kết với ', h('b', { text: t.chatName }), ` qua @${t.bot}`), t.error ? h('p', { class: 'field-err', text: t.error }) : null,
+      h('div', { class: 'sw-list' }, sw('done', 'Báo khi slide xong', 'Gửi PDF và PPTX về điện thoại.'), sw('error', 'Báo khi lỗi', 'Kèm nguyên nhân.'), sw('boot', 'Báo khi máy khởi động', 'Biết xưởng đã sẵn sàng sau khi bật máy.')),
       h('p', { class: 'hint', text: 'Gửi file Word/PDF/PowerPoint, link Google Drive hoặc đoạn nội dung dài cho bot để tạo slide. Lệnh: /giup /trangthai /danhsach /lay /huy.' }),
-      h('div', { class: 'btns' }, h('button', { class: 'btn sm', onclick: async () => { try { await api('POST', '/api/telegram/test'); toast('Đã gửi tin thử.'); } catch (e) { toast(e.message, true); } }, text: 'Gửi tin thử' }),
-        h('button', { class: 'btn sm', onclick: async () => { await api('POST', '/api/telegram/unlink'); reload(); }, text: 'Huỷ liên kết' }), h('button', { class: 'btn sm bad', onclick: () => confirm('Gỡ bot khỏi máy này?') && call('DELETE')(), text: 'Gỡ bot' })));
+      h('div', { class: 'btns end' }, button('Gửi tin thử', { onClick: async () => { try { await api('POST', '/api/telegram/test'); toast('Đã gửi tin thử.'); } catch (e) { toast(e.message, true); } } }),
+        button('Huỷ liên kết', { onClick: async () => { await api('POST', '/api/telegram/unlink'); reload(); } }),
+        button('Gỡ bot', { variant: 'ghost', cls: 'danger-text', onClick: async () => { if (await confirmDialog({ title: 'Gỡ bot khỏi máy này?', message: 'Mã bot và liên kết sẽ bị xoá khỏi máy.', confirmText: 'Gỡ bot', danger: true })) call('DELETE')(); } })));
   }
 }
 async function loadDrive() {
-  const box = $('#gdBox'); let d; try { d = await api('GET', '/api/drive'); } catch (e) { return box.replaceChildren(h('div', { class: 'small bad', text: e.message })); }
+  const box = $('#gdBox'); let d; try { d = await api('GET', '/api/drive'); } catch (e) { return box.replaceChildren(h('div', { class: 'field-err', text: e.message })); }
   const sw = h('input', { type: 'checkbox', id: 'gdRead', checked: true });
   const connect = async () => { try { const r = await api('POST', '/api/drive/connect', { read: sw.checked }); location.href = r.url; } catch (e) { toast(e.message, true); } };
   if (!d.configured) {
-    const ta = h('textarea', { rows: 5, placeholder: 'Dán nguyên nội dung file client_secret_….json' });
-    box.replaceChildren(h('ol', { class: 'small', style: 'padding-left:18px;margin:0 0 8px' }, h('li', { text: 'Vào console.cloud.google.com, tạo dự án, bật Google Drive API.' }), h('li', { text: 'Màn hình đồng ý OAuth: loại External, thêm chính bạn vào danh sách người dùng thử.' }), h('li', { text: 'Thông tin xác thực → Tạo OAuth client ID, loại "Desktop app", tải file JSON.' }), h('li', { text: 'Dán nội dung file JSON vào ô dưới.' })), ta,
-      h('div', { class: 'btns' }, h('button', { class: 'btn pri', onclick: async () => { try { await api('PUT', '/api/drive/client', { json: ta.value }); toast('Đã lưu OAuth client.'); loadDrive(); } catch (e) { toast(e.message, true); } }, text: 'Lưu OAuth client' })));
+    const ta = h('textarea', { class: 'mds-textarea', rows: 5, placeholder: 'Dán nguyên nội dung file client_secret_….json', 'aria-label': 'Nội dung OAuth client JSON' });
+    box.replaceChildren(h('ol', { class: 'steps-list' }, h('li', { text: 'Vào console.cloud.google.com, tạo dự án, bật Google Drive API.' }), h('li', { text: 'Màn hình đồng ý OAuth: loại External, thêm chính bạn vào danh sách người dùng thử.' }), h('li', { text: 'Thông tin xác thực → Tạo OAuth client ID, loại "Desktop app", tải file JSON.' }), h('li', { text: 'Dán nội dung file JSON vào ô dưới.' })), ta,
+      h('div', { class: 'btns end' }, button('Lưu OAuth client', { variant: 'primary', onClick: async () => { try { await api('PUT', '/api/drive/client', { json: ta.value }); toast('Đã lưu OAuth client.'); loadDrive(); } catch (e) { toast(e.message, true); } } })));
   } else if (!d.connected) {
-    box.replaceChildren(h('p', { class: 'small', style: 'margin:0 0 8px', text: 'Đã có OAuth client. Bấm kết nối rồi đăng nhập tài khoản Google.' }), h('label', { class: 'small' }, sw, ' Cho phép đọc file trên Drive (để lấy tài liệu gốc từ link Google Drive)'),
-      h('div', { class: 'btns' }, h('button', { class: 'btn pri', onclick: connect, text: 'Kết nối Google Drive' }), h('button', { class: 'btn sm bad', onclick: async () => { await api('DELETE', '/api/drive/client'); loadDrive(); }, text: 'Gỡ OAuth client' })));
+    box.replaceChildren(h('p', { style: 'margin:0 0 8px', text: 'Đã có OAuth client. Bấm kết nối rồi đăng nhập tài khoản Google.' }), h('label', { class: 'mds-check' }, sw, h('i'), h('span', { text: 'Cho phép đọc file trên Drive (để lấy tài liệu gốc từ link Google Drive)' })),
+      h('div', { class: 'btns end' }, button('Gỡ OAuth client', { variant: 'ghost', cls: 'danger-text', onClick: async () => { await api('DELETE', '/api/drive/client'); loadDrive(); } }), button('Kết nối Google Drive', { variant: 'primary', onClick: connect })));
   } else {
-    box.replaceChildren(h('p', { class: 'small', style: 'margin:0' }, h('span', { class: 'dot on' }), 'Đã kết nối', d.account ? ` với ${d.account}` : '', `. Kết quả lưu vào thư mục "${d.root}" trên Drive của bạn.`),
+    box.replaceChildren(h('p', { style: 'margin:0' }, h('span', { class: 'dot on' }), ' Đã kết nối', d.account ? ` với ${d.account}` : '', `. Kết quả lưu vào thư mục "${d.root}" trên Drive của bạn.`),
       h('p', { class: 'hint', text: d.canRead ? 'Đọc được tài liệu từ link Google Drive.' : 'Chưa có quyền đọc file trên Drive: bấm "Cấp quyền đọc" nếu muốn lấy tài liệu gốc từ link.' }),
-      h('div', { class: 'btns' }, d.canRead ? null : h('button', { class: 'btn sm', onclick: async () => { sw.checked = true; await connect(); }, text: 'Cấp quyền đọc' }), h('button', { class: 'btn sm', onclick: async () => { await api('POST', '/api/drive/disconnect'); loadDrive(); }, text: 'Ngắt kết nối' })));
+      h('div', { class: 'btns end' }, d.canRead ? null : button('Cấp quyền đọc', { onClick: async () => { sw.checked = true; await connect(); } }), button('Ngắt kết nối', { onClick: async () => { await api('POST', '/api/drive/disconnect'); loadDrive(); } })));
   }
   const q = new URLSearchParams((location.hash.split('?')[1] ?? ''));
   if (q.get('drive') === 'ok') { toast('Đã kết nối Google Drive.'); history.replaceState(null, '', '#/settings'); }
   if (q.get('drive_err')) { toast(q.get('drive_err'), true); history.replaceState(null, '', '#/settings'); }
-  $('#driveSw').textContent = d.connected ? `Vào thư mục "${d.root}" trên Drive.` : 'Cần kết nối Google Drive ở trang Thiết lập.';
-  $('#driveHint').textContent = d.canRead ? 'Đã kết nối Drive: đọc được cả file riêng tư của bạn.' : 'Link phải ở chế độ "Bất kỳ ai có đường liên kết" hoặc bạn kết nối Drive (có quyền đọc) ở trang Thiết lập.';
+  $('#driveSw').textContent = d.connected ? `Vào thư mục "${d.root}" trên Drive.` : 'Cần kết nối Google Drive ở trang Kết nối và cài đặt.';
+  $('#driveHint').textContent = d.canRead ? 'Đã kết nối Drive: đọc được cả file riêng tư của bạn.' : 'Link phải ở chế độ "Bất kỳ ai có đường liên kết" hoặc bạn kết nối Drive (có quyền đọc) ở trang Kết nối và cài đặt.';
 }
 
 function bindSettings() {
-  $('#sSave').addEventListener('click', async () => {
+  $('#sSave').addEventListener('click', async (e) => {
+    const b = e.currentTarget; setBusy(b, true);
     try { meta.settings = await api('PUT', '/api/settings', { outputDir: $('#sOut').value.trim(), ai: { model: $('#sModel').value, effort: $('#sEffort').value }, keepJobs: +$('#sKeep').value, driveUpload: $('#sDrive').checked }); fillAi(); toast('Đã lưu thiết lập.'); }
-    catch (e) { toast(e.message, true); }
+    catch (x) { toast(x.message, true); } finally { setBusy(b, false); }
   });
   $('#openOut').addEventListener('click', async () => { try { const j = (await api('GET', '/api/jobs')).jobs.find((x) => x.outputs?.dir); if (!j) return toast('Chưa có kết quả nào.', true); await api('POST', `/api/jobs/${j.id}/open`); } catch (e) { toast(e.message, true); } });
   $('#doctorBtn').addEventListener('click', loadDoctor);
   $('#asLogin').addEventListener('change', async (e) => { try { await api('PUT', '/api/autostart', { on: e.target.checked }); toast(e.target.checked ? 'Đã bật tự mở khi đăng nhập.' : 'Đã tắt.'); } catch (x) { toast(x.message, true); } loadAutostart(); });
   $('#asBoot').addEventListener('change', async (e) => {
     const on = e.target.checked; e.target.disabled = true;
-    toast(on ? 'Windows sắp hỏi quyền quản trị (UAC) — hãy bấm Có.' : 'Windows sắp hỏi quyền quản trị (UAC).');
+    mdsToast(on ? 'Windows sắp hỏi quyền quản trị (UAC) — hãy bấm Có.' : 'Windows sắp hỏi quyền quản trị (UAC).', 'info');
     try { await api('PUT', '/api/autostart/boot', { on }); toast(on ? 'Đã bật chạy khi bật máy.' : 'Đã tắt chạy khi bật máy.'); } catch (x) { toast(x.message, true); }
     loadAutostart();
   });
 }
 
+// ───────── HEADER: trạng thái kết nối, app switcher, dialog Thiết lập màu sắc và hiển thị
 async function topState() {
   try {
     const t = await api('GET', '/api/telegram'), d = await api('GET', '/api/drive');
-    const item = (ok, text) => h('span', {}, h('i', { class: `dot ${ok ? 'on' : 'off'}` }), text);
-    $('#topState').replaceChildren(item(meta.claude, 'Claude'), item(meta.skill, 'Skill'), item(t.linked, 'Telegram'), item(d.connected, 'Drive'));
+    const item = (ok, text, tip) => h('a', { class: 'hd-chip', href: '#/settings', 'data-tip': tip, style: 'position:relative' }, h('i', { class: `dot ${ok ? 'on' : 'off'}` }), text);
+    $('#topState').replaceChildren(item(meta.claude, 'Claude', meta.claude ? 'Claude Code: sẵn sàng' : 'Chưa có lệnh claude'), item(meta.skill, 'Skill', meta.skill ? 'Skill misa-html-deck: sẵn sàng' : 'Chưa cài skill misa-html-deck'),
+      item(t.linked, 'Telegram', t.linked ? 'Telegram: đã liên kết' : 'Telegram: chưa liên kết'), item(d.connected, 'Drive', d.connected ? 'Google Drive: đã kết nối' : 'Google Drive: chưa kết nối'));
   } catch { /* bỏ qua */ }
+}
+function bindHeader() {
+  const sw = $('#switcher');
+  sw.addEventListener('click', () => {
+    if (sw.getAttribute('aria-expanded') === 'true') return closePopover();
+    const box = h('div', { style: 'min-width:260px;padding:4px 0' }, h('div', { class: 'none', style: 'padding:4px 12px', text: 'Ứng dụng' }),
+      h('a', { class: 'opt', href: '#/new', style: 'text-decoration:none;color:inherit' }, h('span', { class: 't', style: 'font-weight:600', text: 'Xưởng slide' }), tag('Đang mở', 'brand')));
+    popover(sw, box, {});
+  });
+  $('#hdSettings').addEventListener('click', openSettingsDialog);
+}
+function openSettingsDialog() {
+  let mode = currentHeaderMode(), theme = currentTheme(), dens = currentDensity(), tab = 'color';
+  const body = h('div');
+  const radio = (name, value, label, desc, checked, onPick) => h('label', { class: 'mds-radio' }, h('input', { type: 'radio', name, value, checked, onchange: () => onPick(value) }), h('i'), h('span', { class: 'rt' }, h('b', { text: label }), desc ? h('span', { text: desc }) : null));
+  const draw = () => {
+    const tabs = h('div', { class: 'mds-tabs', role: 'tablist' }, [['color', 'Thiết lập màu sắc'], ['display', 'Thiết lập hiển thị']].map(([id, label]) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(tab === id), onclick: () => { tab = id; draw(); } }, label)));
+    let pane;
+    if (tab === 'color') {
+      pane = h('div', {}, h('div', { class: 'lbl', text: 'Giao diện' }), h('div', { class: 'inline', style: 'gap:16px' },
+        radio('hdrmode', 'brand', 'Màu sắc', '', mode === 'brand', (v) => { mode = v; draw(); }), radio('hdrmode', 'light', 'Sáng', '', mode === 'light', (v) => { mode = v; draw(); })),
+        h('div', { class: 'lbl', style: 'margin-top:16px', text: 'Tone màu' }),
+        h('div', { class: 'sw-themes', role: 'radiogroup', 'aria-label': 'Tone màu' }, THEME_LIST.map((t) => h('button', { type: 'button', role: 'radio', 'aria-checked': String(theme === t.id), title: t.label, 'aria-label': t.label, style: `background:${t.gradient ?? t.main}`, onclick: () => { theme = t.id; draw(); } }, theme === t.id ? icon('check', 20) : null))),
+        h('p', { class: 'hint', text: THEME_LIST.find((t) => t.id === theme)?.label ?? '' }),
+        (() => { const t = THEME_LIST.find((x) => x.id === theme) ?? THEME_LIST[0]; return h('div', { class: 'pv', style: `--pv-main:${t.main}`, 'aria-hidden': 'true' },
+          h('div', { class: `ph${mode === 'light' ? ' light' : ''}`, style: mode === 'light' ? '' : `background:${t.gradient ?? t.main}` }, h('i'), 'Xưởng slide'), h('div', { class: 'pn' }, h('b', { text: 'Tạo slide' }), h('span', { text: 'Việc của tôi' })), h('div', { class: 'pb' }, h('div'), h('div'))); })());
+    } else {
+      pane = h('div', { class: 'density-list', role: 'radiogroup', 'aria-label': 'Mật độ hiển thị' }, DENSITY_LIST.map((d) => radio('density', d.id, d.label, d.description, dens === d.id, (v) => { dens = v; })));
+    }
+    body.replaceChildren(tabs, pane);
+  };
+  draw();
+  dialog({ title: 'Thiết lập màu sắc và hiển thị', top: true, body, buttons: [{ label: 'Hủy', variant: 'neutral' }, { label: 'Lưu', variant: 'primary', onClick: () => { applyTheme(theme); applyHeaderMode(mode); applyDensity(dens); toast('Đã lưu thiết lập hiển thị.'); } }] });
 }
 
 // ───────── khởi động
 async function init() {
-  try { meta = await api('GET', '/api/meta'); } catch (e) { document.body.prepend(h('p', { class: 'err', text: `Không nối được máy chủ: ${e.message}` })); return; }
-  bindTabs(); bindDrop(); bindLogo(); bindSettings(); renderThemes(); fillFonts(); fillAi();
+  hydrateIcons();
+  applyHeaderMode(currentHeaderMode());
+  try { meta = await api('GET', '/api/meta'); } catch (e) { $('#views').prepend(h('div', { class: 'scroll' }, alertBox('danger', `Không nối được máy chủ: ${e.message}`))); return; }
+  bindTabs(); bindDrop(); bindLogo(); bindSettings(); bindHeader(); renderThemes(); mountSelects();
   $('#f').addEventListener('input', refresh); $('#f').addEventListener('change', refresh);
   $('#f').addEventListener('submit', (e) => e.preventDefault());
+  document.addEventListener('focusin', (e) => { if (e.target.matches?.('input.mds-input:not([type=password])')) e.target.select(); });   // MDS: input focus tự chọn hết nội dung
+  $('#pcount').addEventListener('input', () => { $$('input[name=pm]').forEach((r) => { r.checked = r.value === 'count'; }); });   // gõ số trang = chọn "số trang mong muốn"
   $('#go').addEventListener('click', submit);
+  $('#cancelNew').addEventListener('click', async () => {
+    if (formDirty() && !await confirmDialog({ title: 'Bỏ nội dung đang nhập?', message: 'Tài liệu và thiết lập bạn vừa nhập sẽ bị xoá, chưa tạo việc nào.', confirmText: 'Bỏ nội dung', cancelText: 'Tiếp tục nhập', danger: true })) return;
+    clearForm(); location.hash = '#/jobs';
+  });
+  $('#newFromList').addEventListener('click', () => { location.hash = '#/new'; });
   applyForm(meta.form ?? {});
   topState(); setInterval(topState, 20000);
   route();

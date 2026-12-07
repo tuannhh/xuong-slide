@@ -47,6 +47,16 @@ Mục mới thêm lên đầu hoặc cuối theo thứ tự thời gian; mỗi m
 
 ---
 
+### 4. Đổi giao diện sang MISA Design System 2.0, chỉ desktop (2026-12-07)
+
+**Yêu cầu:** "đổi UI sang dùng misa design system, không cần bản mobile".
+**Đã làm:** viết lại `web/index.html`, `web/style.css`, `web/app.js`; thêm `web/ui/mds-ui.js`, `web/ui/theme.js`, `tools/web/sync-mds.mjs` (chép token/11 theme/font Inter/icon vào `web/mds`); `server.mjs` phục vụ thêm `/mds/**`, `/ui/**`; thêm `tools/test/web-ui.test.mjs` và ca static trong `server-e2e.test.mjs`. Logic job/pipeline không đổi. Chi tiết ở `06`.
+**Why:** thống nhất giao diện với các app MISA; chọn "Ưu tiên 2" (viết lại component bằng JS thuần, dùng đúng token) vì project không dùng Vue/bundler và cố ý không có phụ thuộc. Bỏ chế độ tối theo hệ điều hành vì MDS không có.
+**Đã kiểm:** `npm test` 42/42; trình duyệt: khóa 1 viewport, header/sub-nav 48px, card shadow, Inter, select có tìm kiếm + bàn phím, dialog Thiết lập đổi theme/mật độ/header và nhớ lại, bảng việc, chi tiết, menu Khác, dialog xoá, kiểm lỗi form, ô số trang, focus nút Hủy ở dialog nguy hiểm.
+**Chưa kiểm:** tạo việc thật qua giao diện mới (cần gọi Claude), panel Telegram/Drive với dữ liệu thật, bản mobile (không làm theo yêu cầu). Cụm header thiếu các mục ngoài phạm vi (xem `06`).
+
+---
+
 ### 3. Đổi cổng mặc định 4720 → 4760 (2026-12-01)
 
 **Vấn đề:** cổng 4720 đã bị `phim-HDSD-tw` (`tools/web/app-server.mjs`) chiếm; hai ứng dụng cùng máy không chạy chung được.

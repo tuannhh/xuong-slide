@@ -74,6 +74,14 @@ test('bảo vệ: Host lạ 403, ghi không có x-xslide 403, Origin lạ 403, t
   assert.match((await (await fetch(`${base}/app.js`)).text()), /textContent/);
 });
 
+test('tài sản MDS: chỉ phục vụ đúng tệp trong web/mds và web/ui, đúng kiểu nội dung; không đi ra ngoài thư mục', { skip: SKIP }, async () => {
+  const get = (p) => fetch(`${base}${p}`);
+  for (const [p, type] of [['/mds/tokens.css', 'text/css'], ['/mds/themes/green.css', 'text/css'], ['/mds/icons.js', 'text/javascript'], ['/ui/mds-ui.js', 'text/javascript'], ['/ui/theme.js', 'text/javascript'], ['/mds/fonts/InterVariable.woff2', 'font/woff2']]) {
+    const r = await get(p); assert.equal(r.status, 200, p); assert.ok((r.headers.get('content-type') ?? '').startsWith(type), `${p}: ${r.headers.get('content-type')}`);
+  }
+  for (const p of ['/mds/', '/mds', '/mds/../package.json', '/mds/%2e%2e/package.json', '/ui/../tools/config.mjs', '/mds/LICENSE-icons.txt', '/mds/themes/nope.css']) assert.equal((await get(p)).status, 404, p);
+});
+
 test('meta: đủ theme, font, 6 vị trí logo, giới hạn số trang, 6 bước', { skip: SKIP }, async () => {
   const { body } = await api('GET', '/api/meta');
   assert.ok(body.themes.length >= 15); assert.ok(body.fonts.length >= 6); assert.equal(body.logoPositions.length, 6);

@@ -6,7 +6,7 @@
 |---|---|---|
 | Runtime | Node.js ESM, **không phụ thuộc npm** (`package.json` không có `dependencies`) | Cài không cần mạng, ít gì hỏng; giống Xưởng phim |
 | Máy chủ | `node:http` thuần | Một người dùng, vài route |
-| Giao diện | HTML + CSS + JS thuần (`web/`), không framework | Chạy offline, không bước build |
+| Giao diện | HTML + CSS + JS thuần (`web/`), MISA Design System 2.0 (token/theme/font Inter chép từ skill vào `web/mds`, icon Tabler), chỉ desktop | Chạy offline, không bước build; đồng bộ bằng `node tools/web/sync-mds.mjs` |
 | Dựng slide | Skill `misa-html-deck`: `build.py`, `export_pdf.sh`, `export_pptx.sh`, `contact_sheet.mjs`, `check_layout.mjs` | Tái dùng đúng công cụ đã kiểm chứng |
 | Python | venv của skill (`skill/.venv`) cho `build.py` và `tools/extract.py` | Có sẵn pymupdf, python-pptx, Pillow |
 | Chụp trang | Chrome/Edge qua CDP (do skill gọi) | PDF/PPTX cần render thật |

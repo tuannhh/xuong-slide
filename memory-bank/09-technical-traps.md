@@ -62,6 +62,15 @@ Mỗi bot chỉ được một nơi hỏi tin. Máy khác (hoặc Xưởng phim 
 
 Kế thừa từ Xưởng phim: không bọc nhóm nút bằng `<label>`; chỉ dùng `<label>` quanh đúng một input.
 
+## 15. Giao diện MDS: các bẫy đã gặp
+
+- **`STATIC` dựng lúc khởi động:** thêm/xoá tệp trong `web/mds` hoặc `web/ui` cần khởi động lại máy chủ. Bản chạy qua tự khởi động giữ giao diện cũ cho đến khi `node tools/deck.mjs autostart restart` (chỉ khi không có việc đang chạy).
+- **Đổi hash không nạp lại JS:** kiểm thử trình duyệt phải `navigate` URL đầy đủ để lấy mã mới.
+- **`.mds-radio input`** từng ẩn luôn ô số `#pcount`; selector phải là `.mds-radio>input` (con trực tiếp).
+- **Toast bị header che** nếu `top` không cộng chiều cao header; dùng `calc(var(--mds-layout-header-h) + 8px)`.
+- **`--mds-space-16` không tồn tại** trong token (bài kiểm thử token đã bắt); dùng `16px`. Mọi `var(--mds-…)` mới phải có trong `tokens.css`/theme.
+- **Animation toast bị dừng** khi pane trình duyệt ẩn, nên đo vị trí lúc đó có thể lệch 24px; không phải lỗi.
+
 ## 14. Kiểm thử không được đụng dữ liệu thật
 
 Chạy máy chủ thử với `XSLIDE_DATA_DIR`, `XSLIDE_CONFIG_DIR`, `PORT` riêng (xem `tools/test/`). Nếu không, `settings.json`/`telegram.json` thật của chủ dự án bị ghi đè. Việc xuất file vẫn ghi vào `outputDir` trong `settings.json` của thư mục cấu hình đang dùng; với cấu hình thử trống thì là thư mục mặc định `D:\MISA-project\Xuong-slide-output` — đặt `XSLIDE_OUTPUT_DIR` khi thử.
